@@ -6,11 +6,11 @@
  let exam=null,seconds=0,timer=null,starting=false,page=0,filters={grade:"4",subject:"math",semester:advancedMode?"":"1",stage:advancedMode?"":"1"};
  const names={math:"Toán",vietnamese:"Tiếng Việt",english:"Tiếng Anh"};
  const types=["math","vietnamese","english"];
- function readDraft(owner){if(DR&&owner)return DR.standalone(MODE,owner);try{return JSON.parse(localStorage.getItem(DRAFT)||"null")}catch{return null}}
+ function readDraft(owner,attempt){if(DR&&owner)return DR.standalone(MODE,owner,attempt);try{return JSON.parse(localStorage.getItem(DRAFT)||"null")}catch{return null}}
  function saveDraft(){if(!exam)return false;try{if(DR)DR.saveStandalone(MODE,exam);else localStorage.setItem(DRAFT,JSON.stringify(exam));return true}catch{return false}}
  function clearDraft(d){try{if(DR)DR.clearStandalone(MODE,d);else if(readDraft()?.clientSubmissionId===d.clientSubmissionId)localStorage.removeItem(DRAFT)}catch{}}
  function tick(){if(!exam)return;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));const el=document.querySelector("#countdown");if(el){el.textContent=clock();el.closest(".exam-clock")?.classList.toggle("urgent",seconds<=300)}if(seconds===0)void finish(true)}
- function run(draft){stop();exam=draft;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));saveDraft();paint();window.ExamLock?.enter({root:"#examApp .exam-running",title:exam.info.title});timer=setInterval(tick,1000);tick()}
+ function run(draft){stop();exam=draft;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));saveDraft();paint();window.ExamLock?.enter({root:"#examApp .exam-running",title:exam.info.title,leaveCount:exam.focusEvents?.filter(e=>e.type==="tab-hidden").length,onLeave:t=>DR?.focus(MODE,exam,{id:exam.owner,role:exam.cloudRole},t)});timer=setInterval(tick,1000);tick()}
  function stop(){if(timer){clearInterval(timer);timer=null;}window.ExamLock?.exit()}
  function err(e){host.innerHTML='<section class="panel"><h2>Không thể mở đề</h2><p>'+esc(e?.message||e)+'</p><button id="back">Quay lại danh sách</button></section>';document.querySelector("#back").onclick=list;stop();}
  function list(){
@@ -55,15 +55,29 @@
    const back=host.querySelector("#examBackToList");if(back)back.onclick=list;const retry=host.querySelector("#examRetryLogin");if(retry)retry.onclick=()=>start(info,questions,minutes);
    return;
   }
+  await window.ExamCloud?.refresh(gate.account);
   starting=false;
   if(!Array.isArray(questions)||questions.length<1){err("Đề không có câu hỏi hợp lệ.");return;}
   const owner=gate.account.id,saved=readDraft(owner);
-  if(saved?.owner===owner&&validDraft(saved)){run(saved);return}
+  if(saved?.owner===owner&&validDraft(saved)){runVerified(saved,gate);return}
   const duration=Number(minutes)>0?Number(minutes):60,started=Date.now();
-  try{run({info,questions:I.prepareQuestions(questions),i:0,answers:{},started,duration,deadline:started+duration*60000,owner,ownerUid:gate.ownerUid,account:window.ResultAccount?.fromUser?.(gate.account)||{},clientSubmissionId:crypto.randomUUID?.()||("exam-"+started+"-"+Math.random().toString(36).slice(2))})}catch(e){err(e);}
+  try{run({info,questions:I.prepareQuestions(questions),i:0,answers:{},started,duration,deadline:started+duration*60000,owner,cloudRole:gate.account.role,ownerUid:gate.ownerUid,account:window.ResultAccount?.fromUser?.(gate.account)||{},clientSubmissionId:crypto.randomUUID?.()||("exam-"+started+"-"+Math.random().toString(36).slice(2))})}catch(e){err(e);}
  }
  function validDraft(d){return d?.questions?.length>0&&Number.isInteger(d.i)&&d.i>=0&&d.i<d.questions.length&&d.answers&&d.info&&Number.isFinite(d.deadline)&&typeof d.clientSubmissionId==="string"}
- async function resume(){if(!(DR?DR.hasStandalone(MODE):validDraft(readDraft()))){list();return}const gate=window.ExamAccountGate;if(!await gate?.check()){gate?.prompt(host);const retry=host.querySelector("#examRetryLogin"),back=host.querySelector("#examBackToList");if(retry)retry.onclick=resume;if(back)back.onclick=list;return}const saved=readDraft(gate.account.id);if(!validDraft(saved)||saved.owner!==gate.account.id){list();return}run(saved)}
+ function runVerified(saved,gate){run({...saved,owner:gate.account.id,cloudRole:gate.account.role,ownerUid:gate.ownerUid,account:window.ResultAccount?.fromUser?.(gate.account)||{}})}
+ async function resume(){
+  const attempt=new URLSearchParams(location.search).get("draft"),hasLocal=DR?DR.hasStandalone(MODE):validDraft(readDraft());
+  if(!hasLocal&&!window.API?.token&&!attempt){list();return}
+  const gate=window.ExamAccountGate;
+  if(!await gate?.check()){
+   if(!hasLocal&&!attempt){list();return}
+   gate?.prompt(host);const retry=host.querySelector("#examRetryLogin"),back=host.querySelector("#examBackToList");if(retry)retry.onclick=resume;if(back)back.onclick=list;return
+  }
+  await window.ExamCloud?.refresh(gate.account);
+  const saved=readDraft(gate.account.id,attempt);
+  if(!validDraft(saved)||String(saved.owner)!==String(gate.account.id)){list();return}
+  runVerified(saved,gate)
+ }
  function clock(){return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");}
  function persistAnswer(){
   const q=exam.questions[exam.i],t=q.examType||"mcq";
@@ -88,7 +102,7 @@
   host.querySelector("#prev").onclick=()=>move(exam.i-1);host.querySelector("#next").onclick=()=>move(exam.i+1);
   host.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>move(Number(b.dataset.section)));
   host.querySelectorAll("[data-index]").forEach(b=>b.onclick=()=>move(Number(b.dataset.index)));
-  host.querySelector("#examSaveExit").onclick=()=>{persistAnswer();window.ExamLock?.warn?.()};
+  host.querySelector("#examSaveExit").onclick=()=>{persistAnswer();window.ExamLock?.attempt?.()};
   host.querySelector("#submit").onclick=()=>{persistAnswer();if(confirm("Nộp bài kiểm tra?"))finish(false);};
  }
  function move(i){persistAnswer();exam.i=Math.max(0,Math.min(exam.questions.length-1,i));saveDraft();paint();}
@@ -108,8 +122,8 @@
   try{const old=JSON.parse(localStorage.getItem("bt_results")||"[]");if(!old.some(r=>r.clientSubmissionId===clientSubmissionId))old.push(result);localStorage.setItem("bt_results",JSON.stringify(old.slice(-300)))}catch{}
   const payload={clientSubmissionId,title:result.title,subject:result.subject,grade:result.grade,
    correct,total:result.total,score,durationSec,wrongQuestionIds:questions.filter(q=>!I.isCorrect(q,done.answers[q.id])).map(q=>q.id)};
-  const status=await window.ExamResultSync?.submit(payload,done.ownerUid).catch(e=>({synced:false,message:e?.message||"Lỗi kết nối"}));
   clearDraft(done);
+  const status=await window.ExamResultSync?.submit(payload,done.ownerUid).catch(e=>({synced:false,message:e?.message||"Lỗi kết nối"}));
   const synced=!!status?.synced;
   host.innerHTML='<section class="panel"><h1>'+(auto?"Hết giờ!":"Đã làm xong bài!")+'</h1>'+
    '<h2>Điểm tự kiểm tra: '+score+'% ('+correct+'/'+questions.length+' câu đúng)</h2>'+

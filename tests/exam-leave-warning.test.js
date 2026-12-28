@@ -4,7 +4,7 @@ function target(){
  const listeners=new Map();
  return {addEventListener(k,f){if(!listeners.has(k))listeners.set(k,new Set());listeners.get(k).add(f)},removeEventListener(k,f){listeners.get(k)?.delete(f)},fire(k,e={}){for(const f of [...(listeners.get(k)||[])])f(e)},count(k){return listeners.get(k)?.size||0}};
 }
-function setup(root="#content .locked-exam-shell",hash="#practice"){
+function setup(root="#content .locked-exam-shell",hash="#practice",meta={}){
  const window=target(),location={hash,pathname:"/",search:""};
  let box=null;const classes=new Set(),document=Object.assign(target(),{
   visibilityState:"visible",body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},dataset:{},appendChild(el){if(el.className==="exam-leave-alert")box=el}},
@@ -13,7 +13,7 @@ function setup(root="#content .locked-exam-shell",hash="#practice"){
  });
  const history={state:null,replaceState(_a,_b,url){location.hash=url.includes("#")?"#"+url.split("#").at(-1):""}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../js/exams/exam-lock.js"),"utf8"),{window,document,location,history,CustomEvent:class{},Date});
- const lock=window.ExamLock;assert.equal(lock.enter({root}),true);
+ const lock=window.ExamLock;assert.equal(lock.enter({root,...meta}),true);
  return {window,document,lock,location,classes,box:()=>box};
 }
 test("navigation and browser history are blocked while answer buttons are allowed",()=>{
@@ -38,4 +38,14 @@ test("standalone exam locks header navigation and keeps its original URL",()=>{
  a.document.fire("click",event);assert.equal(event.prevented,true);assert.match(a.box().querySelector("p").textContent,/Cảnh báo|Không được thoát/);
  a.location.hash="#home";a.window.fire("popstate");assert.equal(a.location.hash,"");
  a.lock.exit();
+});
+
+test("focus callback records distinct signals, keeps previous leave count and stops after submit",()=>{
+ const signals=[],a=setup(undefined,undefined,{leaveCount:2,onLeave:t=>signals.push(t)});
+ a.lock.attempt();
+ a.document.visibilityState="hidden";a.document.fire("visibilitychange");a.document.fire("visibilitychange");
+ a.document.visibilityState="visible";a.document.fire("visibilitychange");
+ a.window.fire("beforeunload",{preventDefault(){}});
+ assert.deepEqual(signals,["navigation","tab-hidden","unload"]);assert.equal(a.lock.stats().leaveCount,3);
+ a.lock.exit();a.lock.attempt();assert.equal(signals.length,3);
 });

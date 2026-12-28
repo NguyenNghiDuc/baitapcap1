@@ -38,7 +38,7 @@ test("standalone draft resumes original questions, selected answer, and deadline
  const host={innerHTML:"",querySelector:node,querySelectorAll:()=>[]};
  const document={body:{dataset:{}},querySelector:s=>s==="#examApp"?host:node(s)};
  const window={ExamAccountGate:{check:async()=>true,account:{id:"student-1"},ownerUid:"auth-1"},ExamInteraction:{},TermExamBank:{}};
- vm.runInNewContext(read("js/exams/standalone.js"),{window,document,localStorage,Date:{now:()=>now},setInterval:()=>1,clearInterval(){},console});
+ vm.runInNewContext(read("js/exams/standalone.js"),{window,document,localStorage,location:{search:""},URLSearchParams,Date:{now:()=>now},setInterval:()=>1,clearInterval(){},console});
  await new Promise(resolve=>setImmediate(resolve));
  assert.match(host.innerHTML,/Thời gian còn lại/);assert.match(host.innerHTML,/1:00/);assert.match(host.innerHTML,/answer selected/);
  const saved=JSON.parse(localStorage.getItem("bt_standalone_exam_standard"));assert.equal(saved.deadline,121000);assert.equal(saved.answers.q1,0);

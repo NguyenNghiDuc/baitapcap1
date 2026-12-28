@@ -22,7 +22,7 @@ window.PerfLoader=(()=>{
   submissions:["/css/grade-reviews.css","/css/admin-console.css"]
  };
  const routeFiles={
-  home:["/js/exams/draft-resume.js"],practice:["/js/exams/draft-resume.js","/js/student/quiz-tools.js"],
+  home:["/js/exams/draft-resume.js","/js/exams/cloud-progress.js"],practice:["/js/exams/draft-resume.js","/js/exams/cloud-progress.js","/js/student/quiz-tools.js"],
   teacher:["/js/teacher/overview.js"],
   classInsights:["/js/teacher/class-insights.js"],
   gradeReviews:["/js/teacher/grade-reviews.js"],
@@ -73,9 +73,7 @@ window.PerfLoader=(()=>{
   stylesLoaded.set(src,p);return p;
  }
  async function ensureRoute(route,{isAdmin=false,isStaff=false}={}){
-  // Exam modules are preloaded in index.html. Do not block exams on config or asset-hash requests.
-  if(route==="tests"&&window.TermExamBank&&window.TermExamCatalog&&window.ExamRunner&&window.ExamInteraction)return;
-  // Feature flags are fetched in the background; do not hold every page on this API.
+   if(route==="tests"&&window.TermExamBank&&window.TermExamCatalog&&window.ExamRunner&&window.ExamInteraction)return;
   if(route!=="tests")window.RuntimeGuard?.ready?.();
   if(window.RuntimeGuard&&!window.RuntimeGuard.enabled(route))throw new Error("Chức năng này đang được tạm tắt để bảo trì");
   const files=routeFiles[route]||[];

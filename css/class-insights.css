@@ -21,3 +21,12 @@
 .class-insights-pager span{font-size:12px;color:var(--muted);font-weight:750}
 @media(max-width:1150px){.class-insights-list{grid-template-columns:1fr}}
 @media(max-width:510px){.class-insights-card{padding:15px}.class-insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.class-insights-heading{flex-wrap:wrap}.class-insights-toolbar{padding:13px}}
+
+#examActivityPanel{min-width:0}
+#examActivityPanel .section-head{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;justify-content:space-between}
+#examActivityList{display:grid;gap:12px;margin:14px 0}
+#examActivityPanel .class-insights-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#examActivityPanel details{margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+#examActivityPanel summary{cursor:pointer;font-weight:700}
+#examActivityPanel details li{margin:5px 0}
+@media(max-width:460px){#examActivityPanel .class-insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

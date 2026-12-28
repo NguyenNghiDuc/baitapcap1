@@ -61,6 +61,10 @@ Xem chi tiết: [FEATURES.md](FEATURES.md) và [docs/PRODUCTION.md](docs/PRODUCT
 
 **Danh mục mở rộng 1–160:** [roadmap/README.md](roadmap/README.md). Các hạng mục mới được kiểm kê riêng, không coi là hoàn thành cho đến khi có kiểm thử. Chạy `npm run roadmap:audit` để kiểm tra danh mục và bằng chứng mã nguồn.
 
+**Đồng bộ bài đang làm và cảnh báo rời bài:** Học sinh đã xác thực được tự động đồng bộ các lượt luyện tập, đề thường và đề nâng cao qua `/api/exam-progress`. Trang chủ có danh sách bài đang làm và trạng thái đồng bộ; mở trên thiết bị khác sẽ giữ thứ tự câu, đáp án, vị trí và mốc tính giờ đã lưu. Hai thiết bị cùng chỉnh sửa một lượt sẽ được báo xung đột và yêu cầu chọn phiên bản, không tự ghi đè. Bài đã nộp được đánh dấu hoàn tất và xóa dữ liệu nháp trên máy chủ. Khi mất mạng hoặc hệ điều hành buộc dừng app trước khi gửi, bản mới nhất có thể chỉ còn trên thiết bị cũ cho đến lúc kết nối lại. Khách và vai trò khác vẫn lưu tại thiết bị.
+
+Giáo viên vào **Giáo viên → Thống kê lớp học → Nhật ký rời bài** (Admin cũng được xem). Báo cáo giới hạn học sinh đang thuộc các lớp do giáo viên phụ trách; 90 ngày hiển thị, tối đa 100 tín hiệu/lượt, gồm cố chuyển trang, rời màn hình và cố tải lại/đóng trang. Đây là tín hiệu phía trình duyệt, không chứng minh gian lận, không tự trừ điểm, không thu nội dung ứng dụng khác. API không trả lời giải/đáp án cho nhật ký. PostgreSQL dùng bảng riêng `exam_progress` (migration 010, bật RLS, không cấp quyền truy cập trực tiếp cho client); JSON fallback dùng để chạy local. Bảng mới cần nằm trong quy trình sao lưu PostgreSQL đầy đủ; bản snapshot `app_state` cũ không bao gồm bảng độc lập này.
+
 **Nhật ký Admin:** chỉ Admin có thể xem và lọc nhật ký; metadata nhạy cảm không được hiển thị.
 
 **Thống kê lớp học:** giáo viên/Admin mở `/#classInsights` từ bảng điều khiển giáo viên hoặc menu Admin. Báo cáo chỉ tổng hợp số học sinh hiện có trong lớp, bài đã giao, lượt nộp, bài chờ chấm và tỷ lệ học sinh–bài có nộp. Giáo viên chỉ được xem lớp mình phụ trách; API không trả tên/email, ID học sinh hay mã mời lớp. Đây chưa phải báo cáo học lực cá nhân hay kết quả xác minh chính thức.

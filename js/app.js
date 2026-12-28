@@ -3,14 +3,14 @@ if(location.hash==="#tests")location.replace("/kiem-tra.html");
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],D=window.APP_DATA||{subjects:[],lessons:[],questions:[],tests:[],materials:[]};
 const state={user:null,route:location.hash.slice(1)||"home",theme:localStorage.getItem("bt_theme")||"light",results:JSON.parse(localStorage.getItem("bt_results")||"[]"),favorites:JSON.parse(localStorage.getItem("bt_favs")||"[]"),quiz:null,lastWrong:[],historyPage:1};
 let renderSequence=0;const dr=()=>window.DraftResume;
-window.AppAuthBridge={setUser(u){const p=state.user;if(p?.id===u?.id&&p?.role===u?.role&&p?.name===u?.name&&p?.email===u?.email&&p?.pendingProfile===u?.pendingProfile&&p?.syncError===u?.syncError&&p?.avatarUrl===u?.avatarUrl)return;state.user=u;window.OfflineSyncQueue?.setOwner?.(u);window.LivePresence?.setIdentity?.(u);render()},updateProfile(data){if(!state.user)return;state.user={...state.user,name:data.name||state.user.name,grade:Number(data.grade)||state.user.grade};shell()},toast,render};
+window.AppAuthBridge={setUser(u){const p=state.user;if(p?.id===u?.id&&p?.role===u?.role&&p?.name===u?.name&&p?.email===u?.email&&p?.pendingProfile===u?.pendingProfile&&p?.syncError===u?.syncError&&p?.avatarUrl===u?.avatarUrl)return;state.user=u;window.ExamCloud?.attach(u);window.OfflineSyncQueue?.setOwner?.(u);window.LivePresence?.setIdentity?.(u);render()},updateProfile(data){if(!state.user)return;state.user={...state.user,name:data.name||state.user.name,grade:Number(data.grade)||state.user.grade};shell()},toast,render};
 document.documentElement.dataset.theme=state.theme;
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const subj=id=>D.subjects.find(x=>x.id===id)||{id,name:id,icon:"📘",color:"blue"};
 function toast(t){const e=$("#toast");if(!e)return;e.textContent=t;e.classList.add("show");clearTimeout(window._tt);window._tt=setTimeout(()=>e.classList.remove("show"),2200)}
 function saveLocal(){localStorage.setItem("bt_results",JSON.stringify(state.results));localStorage.setItem("bt_favs",JSON.stringify(state.favorites))}
-function nav(r){if(window.ExamLock?.isActive?.()&&!state.quiz)window.ExamLock.exit();if(window.ExamLock?.isActive?.()){window.ExamLock.warn?.();window.ExamLock.restoreRoute();return}if(location.hash.slice(1)!==r){location.hash=r}else{state.route=r;render()}$("#sidebar")?.classList.remove("open");scrollTo({top:0,behavior:"smooth"})}
+function nav(r){if(window.ExamLock?.isActive?.()&&!state.quiz)window.ExamLock.exit();if(window.ExamLock?.isActive?.()){window.ExamLock.attempt?.();window.ExamLock.restoreRoute();return}if(location.hash.slice(1)!==r){location.hash=r}else{state.route=r;render()}$("#sidebar")?.classList.remove("open");scrollTo({top:0,behavior:"smooth"})}
 function metric(i,n,l){return `<div class="metric"><span>${i}</span><div><b>${n}</b><small>${l}</small></div></div>`}
 async function downloadProtected(path,name){try{const r=await fetch(path,{headers:API.token?{Authorization:"Bearer "+API.token}:{}});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.error||"Không tải được file")}const b=await r.blob(),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u)}catch(e){toast(e.message)}}
 async function restore(){const token=API.token;if(!token)return;try{const j=await API.get("/api/me");if(API.token===token&&(!state.user?.id||state.user.pendingProfile))state.user=j.user}catch(e){if(API.token===token&&!state.user?.id){if(e.status===401&&!token.includes(".")){API.setToken("");state.user=null}else state.user={name:"Đang khôi phục tài khoản",role:"pending",pendingProfile:true,syncError:true,syncErrorMessage:e.message}}}}
@@ -204,7 +204,7 @@ async function teacher(){
   ["questionBank","🧮","Ngân hàng câu hỏi","Tạo, chỉnh sửa và sắp xếp câu hỏi để xây dựng bài kiểm tra.","orange"],
   ["examRooms","🧪","Phòng thi","Tổ chức bài kiểm tra và quản lý phòng thi cho học sinh.","blue"],
   ["classes","🏫","Quản lý lớp","Tạo lớp, dùng mã lớp và theo dõi danh sách học sinh.","violet"],
-  ["classInsights","📊","Thống kê lớp học","Theo dõi kết quả và tiến độ học tập của từng lớp.","green"],
+  ["classInsights","📊","Thống kê lớp học","Theo dõi tiến độ và nhật ký rời bài của từng lớp.","green"],
   ["assignments","📌","Giao bài tập","Giao nhiệm vụ, đặt hạn nộp và quản lý bài được giao.","pink"],
   ["submissions","📝","Chấm bài","Xem bài học sinh đã nộp và xử lý việc chấm điểm.","amber"],
   ["materials","📂","Tài liệu học tập","Quản lý tài liệu hỗ trợ giảng dạy và ôn tập.","cyan"],
@@ -316,11 +316,8 @@ async function render(){
  if(adminView)container.dataset.adminView=adminView;
  else delete container.dataset.adminView;
  try{
-  // Recover from stale exam locks that hid the navigation without displaying an exam.
   if(window.ExamLock?.isActive?.()&&!document.querySelector(".locked-exam-shell"))window.ExamLock.exit();
   shell();
-  // Do not fetch private-page scripts/styles before a verified role can use them.
-  // Server APIs still perform their own authoritative authorization checks.
   const staffOnly=new Set(["classInsights","gradeReviews"]);
   if(staffOnly.has(route)&&!["teacher","admin"].includes(state.user?.role)){
    $("#content").innerHTML=loginRequired("Chỉ giáo viên/Admin được xem thống kê lớp học.");bind();return;
@@ -337,7 +334,7 @@ async function render(){
   if(sequence!==renderSequence||route!==state.route)return;
   if(route==="practice"){
    if(state.user?.pendingProfile){$("#content").innerHTML=errorBox("Đang xác thực tài khoản. Bài làm vẫn được lưu.");return}
-   state.quiz=dr().current(state.user,state.quiz);
+   state.quiz=dr().current(state.user,state.quiz);if(!state.quiz){await window.ExamCloud?.refresh(state.user);if(sequence!==renderSequence)return;state.quiz=dr().current(state.user)}
    if(state.quiz?.questions?.length)quiz();
    else{
     $("#content").innerHTML=pageHead("BÀI TẬP","Chưa có bài tập đang làm","Hãy chọn bài trong Môn học để bắt đầu.")+
@@ -357,7 +354,7 @@ async function render(){
    const content=await asyncMap[route]();
    if(sequence!==renderSequence||route!==state.route)return;
    $("#content").innerHTML=content;bind()
-  }else renderSync();
+  }else{renderSync();if(route==="home")window.ExamCloud?.refresh(state.user).then(ok=>{if(ok&&sequence===renderSequence&&route===state.route)renderSync()})}
   window.StudentI18n?.apply?.();shell()
  }catch(e){
   if(sequence===renderSequence&&route===state.route){
@@ -369,9 +366,9 @@ async function render(){
  }
 }
 function filterLessons(){const q=norm($("#lessonSearch")?.value),g=$("#gradeFilter")?.value||"",lv=$("#levelFilter")?.value||"",s=state.subjectFilter;const a=D.lessons.filter(l=>(!q||norm(l.title+" "+subj(l.subject).name+" "+(l.topic||"")).includes(q))&&(!g||String(l.grade)===g)&&(!lv||l.level===lv)&&(!s||l.subject===s));$("#lessonResults").innerHTML=a.map(lessonRow).join("")||'<div class="empty">Không tìm thấy.</div>';bind()}
-function persistQuiz(){if(!state.quiz)return;try{dr().save(state.quiz,state.user);window.OfflineSyncQueue?.saveDraft?.({kind:"quiz",quiz:state.quiz});return true}catch(e){toast("Không lưu được bài: "+e.message);return false}}
-function saveExit(){persistQuiz();window.ExamLock?.warn?.()}
-async function beginQuiz(q){const owner=state.user?.id;try{await window.PerfLoader.ensureRoute("practice");if(state.user?.pendingProfile||owner!==state.user?.id)return toast("Chờ xác thực tài khoản");state.quiz=dr().match(state.user,q)||q;if(persistQuiz())openPractice()}catch(e){toast(e.message)}}
+function persistQuiz(){if(!state.quiz)return;try{dr().save(state.quiz,state.user);return true}catch(e){toast("Không lưu được bài: "+e.message);return false}}
+function saveExit(){persistQuiz();window.ExamLock?.attempt?.()}
+async function beginQuiz(q){const owner=state.user?.id;try{await window.PerfLoader.ensureRoute("practice");if(state.user?.pendingProfile||owner!==state.user?.id)return toast("Chờ xác thực tài khoản");if(!dr().match(state.user,q))await window.ExamCloud?.refresh(state.user);if(state.user?.pendingProfile||owner!==state.user?.id)return;q.durationMin=Number(q.durationMin||D.examSets?.find(t=>t.examId===q.examId)?.time||q.time)||15;state.quiz=dr().match(state.user,q)||q;if(persistQuiz())openPractice()}catch(e){toast(e.message)}}
 function openPractice(){
  if(!state.quiz?.questions?.length)return toast("Không tìm thấy câu hỏi của bài tập.");
  if(location.hash.slice(1)!=="practice")location.hash="practice";
@@ -387,7 +384,8 @@ function startQuiz(subject,grade,assignmentId=null,lessonId="",durationMin=15){
  if(!qs.length)qs=D.questions.slice(0,30);
  beginQuiz({subject,grade,assignmentId,lessonId,durationMin,questions:qs.slice(0,30),i:0,answers:{},marked:[],start:Date.now()})
 }
-function fallbackQuiz(z){window.PracticeFallback?.mount?.(z,{onAnswer:a=>{z.answers[z.questions[z.i].id]=a;persistQuiz();quiz()},onNext:d=>{z.i=Math.max(0,Math.min(z.questions.length-1,z.i+d));persistQuiz();quiz()},onExit:saveExit,onSubmit:()=>{if(confirm("Bạn chắc chắn muốn nộp bài?"))finishQuiz()}});window.ExamLock?.enter();window.StudentExamProctor?.start(Number(z.durationMin||D.examSets?.find(t=>t.examId===z.examId)?.time||z.time)||15,z.start);window.StudentExamProctor?.attach($("#timer"),()=>finishQuiz(true))}
+function lockQuiz(z){window.ExamLock?.enter({title:dr().title(z,D),leaveCount:z.focusEvents?.filter(e=>e.type==="tab-hidden").length,onLeave:t=>dr().focus("practice",z,state.user,t)})}
+function fallbackQuiz(z){window.PracticeFallback?.mount?.(z,{onAnswer:a=>{z.answers[z.questions[z.i].id]=a;persistQuiz();quiz()},onNext:d=>{z.i=Math.max(0,Math.min(z.questions.length-1,z.i+d));persistQuiz();quiz()},onExit:saveExit,onSubmit:()=>{if(confirm("Bạn chắc chắn muốn nộp bài?"))finishQuiz()}});lockQuiz(z);window.StudentExamProctor?.start(Number(z.durationMin||D.examSets?.find(t=>t.examId===z.examId)?.time||z.time)||15,z.start);window.StudentExamProctor?.attach($("#timer"),()=>finishQuiz(true))}
 function quiz(){
  const z=state.quiz;if(!z?.questions?.length){state.quiz=null;nav("subjects");return}z.i=Math.max(0,Math.min(z.questions.length-1,Number(z.i)||0));const q=z.questions[z.i],set=z.examId?(D.examSets||[]).find(t=>t.examId===z.examId):null,timeMin=Number(z.durationMin||set?.time||z.time)||15;
  window.StudentExamProctor?.start(timeMin,z.start);
@@ -399,7 +397,7 @@ function quiz(){
   title:dr().title(z,D),canExit:true,
   subject:q.subject||z.subject,grade:z.grade,index:z.i,questions:z.questions,answers:z.answers,timeMin,bodyHtml:body,typeLabel:"Trắc nghiệm"
  });
- window.ExamLock?.enter({title:dr().title(z,D)});
+ lockQuiz(z);
  $$("[data-answer]").forEach(b=>b.onclick=()=>{z.answers[q.id]=Number(b.dataset.answer);persistQuiz();quiz()});
  $("#lockedPrev").onclick=()=>{if(z.i>0){z.i--;persistQuiz();quiz()}};
  $("#lockedNext").onclick=()=>{if(z.i<z.questions.length-1){z.i++;persistQuiz();quiz()}};
@@ -410,10 +408,9 @@ function quiz(){
 }async function finishQuiz(auto=false){const z=state.quiz;if(!z||z.finishing)return;z.finishing=true;let correct=0,wrong=[];z.questions.forEach(q=>{if(z.answers[q.id]===q.answer)correct++;else wrong.push(q.id)});state.lastWrong=z.questions.filter(q=>wrong.includes(q.id)).map(q=>({id:q.id,q:q.q,options:q.options,answer:q.answer,grade:q.grade,lessonId:q.lessonId,subject:q.subject,type:q.type,topic:D.lessons.find(l=>l.lessonId===q.lessonId)?.topic||(subj(q.subject).name+" • "+(q.type||"Tổng hợp")),explain:q.explain}));window.StudentReview?.add(state.lastWrong);const score=Math.round(correct/z.questions.length*100),durationSec=Math.round((Date.now()-z.start)/1000),proctor=window.StudentExamProctor?.stop();window.StudentRewards?.earn(score,correct);window.StudentMastery?.record(z.questions,z.questions.filter(q=>z.answers[q.id]===q.answer).map(q=>q.id));const r={...(window.ResultAccount?.fromUser?.(state.user)||{}),id:Date.now(),clientSubmissionId:z.attemptId,title:dr().title(z,D),subject:z.subject,grade:z.grade,correct,total:z.questions.length,score,points:correct*10,durationSec,date:new Date().toLocaleDateString("vi-VN"),isoDate:new Date().toISOString(),proctor};state.results.push(r);saveLocal();dr().clear(z);window.OfflineSyncQueue?.clearDraft?.();if(state.user?.role==="student"){try{r.clientSubmissionId=window.OfflineSyncQueue?.enqueueResult?.({...r,wrongQuestionIds:wrong});window.OfflineSyncQueue?.flush?.().catch(()=>{});if(z.assignmentId)API.post("/api/assignments/"+z.assignmentId+"/submit",{answers:z.answers,score}).catch(e=>toast(e.message))}catch(e){toast("Đã lưu local; sẽ tự đồng bộ khi có mạng")}}window.ExamLock?.exit();$("#content").innerHTML=`<section class="result-card"><div class="score-ring"><b>${score}%</b><span>${correct}/${z.questions.length} đúng</span></div><h1>${auto?"Hết giờ – bài đã tự nộp ⏰":score>=80?"Xuất sắc 🎉":score>=50?"Làm tốt 👍":"Ôn thêm nhé 💪"}</h1><div class="result-review">${z.questions.map((q,i)=>`<div class="review ${z.answers[q.id]===q.answer?"":"bad"}"><b>Câu ${i+1}: ${esc(q.q)}</b><p>Đáp án đúng: ${esc(q.options[q.answer])}</p><small>💡 ${esc(q.explain||"")}</small></div>`).join("")}</div><div class="quiz-actions"><button class="outline" id="analyzeWrong">🤖 AI phân tích câu sai</button><button class="outline" id="similarWrong">🔁 5 câu tương tự</button><button class="primary" id="goHistory">Xem kết quả</button></div><div id="wrongAnalysis"></div></section>`;$("#goHistory").onclick=()=>nav("history");$("#similarWrong").onclick=()=>{const src=z.questions.find(q=>wrong.includes(q.id));if(!src)return toast("Không có câu sai");startCustom(window.StudentAdaptive?.similar(src,5)||[],"5 câu tương tự")};$("#analyzeWrong").onclick=async()=>{const box=$("#wrongAnalysis");if(!state.lastWrong.length){box.innerHTML="<div class=\"panel\"><h3>🎉 Không có câu sai</h3><p>Em đã làm đúng toàn bộ bài này.</p></div>";return}if(!state.user){box.innerHTML="<div class=\"panel\"><p>Đăng nhập để AI lưu và phân tích lỗi sai theo tiến độ của em.</p></div>";return}box.innerHTML="<div class=\"panel\">Đang phân tích...</div>";try{const j=await API.post("/api/ai/analyze-wrong",{grade:z.grade,lessonId:z.lessonId,items:state.lastWrong});box.innerHTML=`<div class="panel"><h3>🎯 Chủ đề cần ôn: ${esc(j.weakTopic||"Toán")}</h3><p>${esc(j.summary||"")}</p>${j.ai?`<p>${esc(j.ai)}</p>`:""}<ol>${(j.plan||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`}catch(e){box.innerHTML=`<div class="panel"><p>${esc(e.message)}</p></div>`}};state.quiz=null}
 function openAuth(){return window.AuthUI?.open("login")}
 function bind(){
- if(state.route==="home")dr()?.bind(state.user,q=>{state.quiz=q;if(persistQuiz())openPractice()});
+ if(state.route==="home"){dr()?.bind(state.user,q=>{state.quiz=q;if(persistQuiz())openPractice()});window.ExamCloud?.bind(state.user,renderSync)}
  if(state.route==="teacher")window.TeacherOverview?.bind?.();
  bindAdminPresence();
- // Open immediately on mobile while preserving the direct-link fallback.
  const registerLink=$("#registerBtn");
  if(registerLink)registerLink.addEventListener("click",e=>{
   if(!window.AuthUI?.open)return;
@@ -610,6 +607,6 @@ if(qp.get("auth")==="register"||qp.get("auth")==="login"){
  history.replaceState(null,"",location.pathname+(location.hash||""));
  Promise.resolve().then(()=>window.AuthUI?.open(authMode)).catch(e=>{console.error("Cannot open registration",e);const m=document.querySelector("#toast");if(m)m.textContent="Không mở được biểu mẫu đăng ký. Vui lòng tải lại trang."});
 }
-async function recoverSession(){try{await window.SupabaseApp?.init(u=>{const before=state.user?.role;state.user=u;window.OfflineSyncQueue?.setOwner?.(u);shell();if(before!==u?.role&&(!u||!u.pendingProfile))render()});if(state.user?.syncError){const sess=await window.SupabaseApp.session();if(sess){const u=await window.SupabaseApp.sync(sess);if(API.token===sess.access_token)window.AppAuthBridge.setUser(u)}}}catch{}if(!state.user?.id)await restore();window.OfflineSyncQueue?.setOwner?.(state.user);shell();if(!state.user?.pendingProfile)render()}
+async function recoverSession(){try{await window.SupabaseApp?.init(u=>{const before=state.user?.role;state.user=u;window.ExamCloud?.attach(u);window.OfflineSyncQueue?.setOwner?.(u);shell();if(before!==u?.role&&(!u||!u.pendingProfile))render()});if(state.user?.syncError){const sess=await window.SupabaseApp.session();if(sess){const u=await window.SupabaseApp.sync(sess);if(API.token===sess.access_token)window.AppAuthBridge.setUser(u)}}}catch{}if(!state.user?.id)await restore();window.OfflineSyncQueue?.setOwner?.(state.user);shell();if(!state.user?.pendingProfile)render()}
 void recoverSession();window.addEventListener("online",()=>{if(state.user?.pendingProfile||API.token&&!state.user)void recoverSession()});
 })();

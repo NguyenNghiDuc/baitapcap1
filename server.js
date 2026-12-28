@@ -119,11 +119,14 @@ async function api(req,res,p,ip){
  if(p==="/api/presence"&&req.method==="POST"){
   // Classroom users often share one Wi-Fi IP. Heartbeats must not exhaust the learning API budget.
   if(!rate(ip,"presence",600,60e3))return send(res,429,{error:"Quá nhiều tín hiệu online"});
+ }else if(p==="/api/exam-progress"){
+  if(!rate(ip,"exam-progress",1200,60e3))return send(res,429,{error:"Đồng bộ quá nhanh, hãy thử lại"});
  }else if(!rate(ip,"api",180,60e3))return send(res,429,{error:"Bạn thao tác quá nhanh"});
  if(req.method==="POST"&&["/api/ai","/api/ai/analyze-wrong"].includes(p)&&!rate(ip,"ai",24,60e3))return send(res,429,{error:"AI đang bận, thử lại sau"});
  if(req.method==="POST"&&p==="/api/student/ocr"&&!rate(ip,"ocr",10,60e3))return send(res,429,{error:"OCR đang bận, thử lại sau"});
  if(req.method==="POST"&&(p.startsWith("/api/storage/")||p==="/api/student/handwriting")&&!rate(ip,"upload",20,60e3))return send(res,429,{error:"Bạn tải file quá nhanh"});
  if(await handleAI(req,res,p,{send,parseBody,requireUser,monitor}))return;
+ if(await require("./routes/exam-progress")(req,res,p,{send,parseBody,requireUser,load,save,pg:pgStore}))return;
  if(await handleExamDrafts(req,res,p,{send,parseBody,requireUser,load,save}))return;
  if(await handleAdminExport(req,res,p,{send,requireUser,load,pg:pgStore}))return;
  if(await handleAdminAlerts(req,res,p,{send,requireUser,pg:pgStore,sessionStore,apiPerformance}))return;

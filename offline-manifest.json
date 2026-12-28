@@ -65,6 +65,7 @@
     "/terms.html",
     "/css/exams.css",
     "/js/exams/draft-resume.js",
+    "/js/exams/cloud-progress.js",
     "/js/exams/interaction.js",
     "/js/exams/term-exams.js",
     "/js/exams/runner.js",
@@ -92,6 +93,7 @@
   ],
   "coreAssets": [
     "/js/exams/draft-resume.js",
+    "/js/exams/cloud-progress.js",
     "/",
     "/index.html",
     "/manifest.webmanifest",
