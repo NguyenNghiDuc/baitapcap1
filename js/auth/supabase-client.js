@@ -1,12 +1,35 @@
 window.SupabaseApp=(()=>{
- let client=null,config=null,readyPromise=null,currentAppUser=null,syncing=null;
+ let client=null,config=null,readyPromise=null,currentAppUser=null,syncing=null,initPromise=null,onUserCallback=null;
+ // Only the configured project's Auth REST calls travel through our same-origin gateway.
+ // Keep Storage, Realtime and OAuth browser redirects on the original Supabase project.
+ function authFetch(projectUrl){
+  return (input,options)=>{
+   const origin=new URL(projectUrl).origin;
+   const u=new URL(typeof input==="string"||input instanceof URL?input:input.url,projectUrl);
+   if(u.origin===origin&&/^\/auth\/v1\/(token|user|logout|signup|recover|verify|resend)$/.test(u.pathname)){
+    const target="/api/auth/proxy/"+u.pathname.split("/").pop()+u.search;
+    const request=typeof input==="string"||input instanceof URL?target:new Request(new URL(target,location.origin),input);
+    return fetch(request,{...options,cache:"no-store"});
+   }
+   return fetch(input,options);
+  };
+ }
+ function publicConfig(){
+  if(window.__btPublicConfigPromise)return window.__btPublicConfigPromise;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  const pending=fetch("/api/public-config",{cache:"no-store",signal:controller.signal})
+   .then(async r=>{if(!r.ok)throw new Error("Máy chủ cấu hình đăng nhập chưa sẵn sàng ("+r.status+"). Vui lòng thử lại.");const j=await r.json();if(typeof j?.supabase?.enabled!=="boolean")throw new Error("Cấu hình đăng nhập không hợp lệ");return j})
+   .catch(e=>{if(window.__btPublicConfigPromise===pending)window.__btPublicConfigPromise=null;throw e})
+   .finally(()=>clearTimeout(timer));
+  window.__btPublicConfigPromise=pending;return pending;
+ }
  async function loadSdk(){
   if(window.supabase?.createClient)return window.supabase;
   await new Promise((resolve,reject)=>{
    const old=document.querySelector("script[data-supabase-sdk]");
    const sc=old||document.createElement("script");
    let settled=false;
-   const finish=e=>{if(settled)return;settled=true;clearTimeout(timer);sc.removeEventListener("load",loaded);sc.removeEventListener("error",failed);e?reject(e):resolve()};
+   const finish=e=>{if(settled)return;settled=true;clearTimeout(timer);sc.removeEventListener("load",loaded);sc.removeEventListener("error",failed);e?(sc.remove(),reject(e)):resolve()};
    const loaded=()=>finish(),failed=()=>finish(new Error("Không tải được Supabase SDK"));
    const timer=setTimeout(()=>finish(new Error("Tải thư viện đăng nhập quá lâu. Kiểm tra kết nối mạng.")),8000);
    sc.addEventListener("load",loaded,{once:true});sc.addEventListener("error",failed,{once:true});
@@ -21,16 +44,18 @@ window.SupabaseApp=(()=>{
  async function ready(){
   if(readyPromise)return readyPromise;
   readyPromise=(async()=>{
-   config=await (window.__btPublicConfigPromise ||=fetch("/api/public-config",{cache:"no-store"})
-    .then(r=>r.ok?r.json():Promise.reject(new Error("Cấu hình không khả dụng"))))
-    .catch(()=>({supabase:{enabled:false}}));
-   if(config?.supabase?.enabled&&config.supabase.url&&config.supabase.publishableKey){
+   config=await publicConfig();
+   if(config?.supabase?.enabled){
+    if(!config.supabase.url||!config.supabase.publishableKey)throw new Error("Thiếu cấu hình Supabase. Hãy liên hệ quản trị viên.");
     const sdk=await loadSdk();
     client=sdk.createClient(config.supabase.url,config.supabase.publishableKey,{
+     global:{fetch:authFetch(config.supabase.url)},
      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},
      realtime:{params:{eventsPerSecond:10}}
     });
    }
+   // A failed startup must not permanently lose the token-refresh listener.
+   if(client&&onUserCallback&&!initPromise)setTimeout(()=>init(onUserCallback).catch(()=>{}),0);
    return {client,config};
   })().catch(e=>{readyPromise=null;throw e});
   return readyPromise;
@@ -60,7 +85,11 @@ window.SupabaseApp=(()=>{
   syncing={token:sess.access_token,promise:request};
   try{return await request}finally{if(syncing?.promise===request)syncing=null}
  }
- async function init(onUser){
+ function init(onUser){
+  onUserCallback=onUser;if(initPromise)return initPromise;
+  initPromise=initialize(onUser).catch(e=>{initPromise=null;throw e});return initPromise;
+ }
+ async function initialize(onUser){
   await ready();
   if(!client)return null;
   let authId="",profileFlight=null,lastError="";
@@ -116,5 +145,5 @@ window.SupabaseApp=(()=>{
   else API.setToken("");
   return s;
  }
- return {ready,session,sync,init,get client(){return client},get config(){return config},get user(){return currentAppUser},enabled:()=>!!client};
+ return {ready,publicConfig,session,sync,init,get client(){return client},get config(){return config},get user(){return currentAppUser},enabled:()=>!!client};
 })();

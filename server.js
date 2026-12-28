@@ -1,6 +1,7 @@
 const http=require("http"),fs=require("fs"),path=require("path"),crypto=require("crypto"),url=require("url"),staticServer=require("./lib/static-server");
 const PORT=Number(process.env.PORT||3000),ROOT=__dirname,STATIC_ROOT=process.env.STATIC_ROOT||((process.env.NODE_ENV==="production"&&fs.existsSync(path.join(ROOT,"dist")))?path.join(ROOT,"dist"):ROOT),DB_PATH=path.join(ROOT,"data","db.json"),UPLOAD_DIR=path.join(ROOT,"uploads");
 const loginDevices=require("./lib/login-devices");
+const handleAuthProxy=require("./routes/supabase-proxy");
 const apiPerformance=require("./lib/api-performance");
 const handleAdminResults=require("./routes/admin-results");
 const {parseUserFilters,applyUserFilters}=require("./lib/admin-user-filters");
@@ -392,6 +393,7 @@ async function handler(req,res){
    apiPerformance.track(req,res,p);
    // Public bootstrap assets never need to await database migrations or Supabase session lookup.
    if(p==="/api/public-config"&&req.method==="GET")return await handleSupabaseAuth(req,res,p,{send,supabase});
+   if(p.startsWith("/api/auth/proxy/"))return await handleAuthProxy(req,res,p,{send,parseBody,rate:()=>rate(ip,"supabase-auth-proxy",120,60e3)});
    if(p==="/api/app/version"&&req.method==="GET")return await handleApp(req,res,p,{send});
    try{await bootstrap()}catch(e){safeMonitorError("database_startup_failed",{message:e.message});return send(res,503,{error:"Cơ sở dữ liệu chưa sẵn sàng. Kiểm tra DATABASE_URL và migrations."})}
    return await api(req,res,p,ip)
