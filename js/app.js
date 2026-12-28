@@ -400,7 +400,7 @@ function quiz(){
   subject:q.subject||z.subject,grade:z.grade,index:z.i,questions:z.questions,answers:z.answers,timeMin,bodyHtml:body,typeLabel:"Trắc nghiệm"
  });
  if(z.examId)window.ExamLock?.enter({title:z.customTitle||set?.title||"Bài kiểm tra"});else window.ExamLock?.exit();
- $("[data-answer]").forEach(b=>b.onclick=()=>{z.answers[q.id]=Number(b.dataset.answer);persistQuiz();quiz()});
+ $$("[data-answer]").forEach(b=>b.onclick=()=>{z.answers[q.id]=Number(b.dataset.answer);persistQuiz();quiz()});
  $("#lockedPrev").onclick=()=>{if(z.i>0){z.i--;persistQuiz();quiz()}};
  $("#lockedNext").onclick=()=>{if(z.i<z.questions.length-1){z.i++;persistQuiz();quiz()}};
  $("#lockedSaveExit").onclick=saveExit;
