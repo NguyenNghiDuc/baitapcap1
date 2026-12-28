@@ -18,6 +18,7 @@ window.LockedExamUI=(()=>{
       <div><h2>${esc(title)}</h2><div class="locked-meta"><span>⚙️ ${subjectName(subject)}</span><span>📋 ${total} câu</span><span>🕘 ${timeMin} phút</span></div></div>
      </div>
 
+     <div class="locked-timer-card"><span class="locked-timer-icon">◷</span><div><small>Thời gian còn lại</small><b id="timer">--:--</b></div></div>
      <div class="locked-progress-card">
       <b>Câu ${index+1}/${total}</b><div class="locked-progress"><span style="width:${pct}%"></span></div><span>Hoàn thành ${pct}%</span>
      </div>
@@ -33,7 +34,6 @@ window.LockedExamUI=(()=>{
     </main>
 
     <aside class="locked-exam-side">
-     <div class="locked-timer-card"><span class="locked-timer-icon">◷</span><div><small>Thời gian còn lại</small><b id="timer">--:--</b></div></div>
      <div class="locked-side-card">
       <h3>Danh sách câu hỏi</h3>
       <div class="locked-nav-legend"><span><i class="legend-current"></i>Câu hiện tại</span><span><i></i>Chưa làm</span><span><i class="legend-done"></i>Đã làm</span></div>

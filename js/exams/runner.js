@@ -4,8 +4,8 @@ window.ExamRunner=(()=>{
  function save(){localStorage.setItem("bt_term_quiz",JSON.stringify(quiz));window.OfflineSyncQueue?.saveDraft?.({kind:"term",quiz})}
  function start(questions,title,meta={}){
   if(!Array.isArray(questions)||questions.length!==30)return alert("Đề chưa đủ 30 câu.");
-  quiz={questions:window.ExamInteraction.prepareQuestions(questions),i:0,answers:{},marked:[],title,grade:questions[0]?.grade||meta.grade||4,start:Date.now(),meta};
-  try{render();save();if(meta.time)window.StudentExamProctor?.start(meta.time);if(meta.time)window.StudentExamProctor?.attach(document.querySelector("#timer"),()=>finish(true));}catch(error){window.ExamLock?.exit();quiz=null;localStorage.removeItem("bt_term_quiz");throw error;}
+  quiz={questions:window.ExamInteraction.prepareQuestions(questions),i:0,answers:{},marked:[],title,grade:questions[0]?.grade||meta.grade||4,start:Date.now(),meta:{...meta,time:Number(meta.time)||60}};
+  try{save();window.StudentExamProctor?.start(quiz.meta.time,quiz.start);render();}catch(error){window.ExamLock?.exit();quiz=null;localStorage.removeItem("bt_term_quiz");throw error;}
  }
  function body(q){
   return `<h2>${esc(q.q)}</h2>${window.ExamInteraction.render(q,quiz.answers[q.id])}`
@@ -27,7 +27,7 @@ window.ExamRunner=(()=>{
   if(quiz.meta.time&&window.StudentExamProctor?.state?.started)window.StudentExamProctor.attach(document.querySelector("#timer"),()=>finish(true));
  }
  async function finish(auto=false){
-  if(!quiz)return;
+  if(!quiz||quiz.finishing)return;quiz.finishing=true;
   let correct=0;const wrong=[],correctIds=[];
   for(const q of quiz.questions){if(window.ExamInteraction.isCorrect(q,quiz.answers[q.id])){correct++;correctIds.push(q.id)}else wrong.push(q)}
   const score=Math.round(correct/30*100),durationSec=Math.round((Date.now()-quiz.start)/1000),proctor=quiz.meta.time?window.StudentExamProctor?.stop():null;
@@ -42,6 +42,6 @@ window.ExamRunner=(()=>{
   document.querySelector("#reviewWrongNow").onclick=()=>{location.hash="wrongReview"};
   quiz=null;
  }
- function resume(){try{const q=JSON.parse(localStorage.getItem("bt_term_quiz")||"null");if(q&&q.questions?.length===30){quiz=q;window.ExamLock?.enter({title:q.title});if(q.meta?.time){const elapsed=Math.floor((Date.now()-q.start)/1000),remain=Math.max(1,(q.meta.time*60)-elapsed);window.StudentExamProctor?.start(remain/60)}render();return true}}catch{}return false}
+ function resume(){try{const q=JSON.parse(localStorage.getItem("bt_term_quiz")||"null");if(q&&q.questions?.length===30){quiz=q;q.meta=q.meta||{};window.ExamLock?.enter({title:q.title});q.meta.time=Number(q.meta.time)||60;window.StudentExamProctor?.start(q.meta.time,q.start);render();return true}}catch{}return false}
  return {start,resume};
 })();

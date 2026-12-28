@@ -25,7 +25,7 @@ test("all exam paths capture owner, history renders owner and server exports acc
  assert.match(app,/Tài khoản làm bài/);
  assert.match(app,/ResultAccount\?\.fromUser/);
  const standalone=fs.readFileSync(path.join(root,"js/exams/standalone.js"),"utf8");
- assert.match(standalone,/ResultAccount\?\.current/);
+ assert.match(standalone,/ResultAccount\?\.fromUser\?\.\(gate\.account\)/);
  const runner=fs.readFileSync(path.join(root,"js/exams/runner.js"),"utf8");
  assert.match(runner,/ResultAccount\?\.current/);
  const backend=fs.readFileSync(path.join(root,"server.js"),"utf8");

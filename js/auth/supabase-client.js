@@ -101,7 +101,7 @@ window.SupabaseApp=(()=>{
    onUser?.({id:su.id,email:su.email||"",name:String(md.name||md.full_name||su.email?.split("@")[0]||"Người dùng"),role:"pending",avatar:"👤",pendingProfile:true});
   };
   const updateProfile=sess=>{
-   if(!sess?.access_token)return Promise.resolve(null);
+   if(!sess?.access_token||authId!==sess.user?.id||API.token!==sess.access_token)return Promise.resolve(null);
    if(profileFlight?.token===sess.access_token)return profileFlight.promise;
    const task=(async()=>{
     try{
@@ -132,7 +132,7 @@ window.SupabaseApp=(()=>{
    if(event==="INITIAL_SESSION"||event==="SIGNED_IN"){
     pending(sess);setTimeout(()=>updateProfile(sess),0);
    }else if(event==="USER_UPDATED"){
-    setTimeout(()=>updateProfile(sess),0);
+    pending(sess);setTimeout(()=>updateProfile(sess),0);
    }else if(event==="TOKEN_REFRESHED"){
     API.setToken(sess.access_token);
     if(!currentAppUser)setTimeout(()=>updateProfile(sess),0);
@@ -140,7 +140,6 @@ window.SupabaseApp=(()=>{
   });
   const s=await session();
   if(s){pending(s);void updateProfile(s)}
-  else API.setToken("");
   return s;
  }
  return {ready,publicConfig,session,sync,init,get client(){return client},get config(){return config},get user(){return currentAppUser},enabled:()=>!!client};
