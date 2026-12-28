@@ -10,7 +10,7 @@ const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 const subj=id=>D.subjects.find(x=>x.id===id)||{id,name:id,icon:"📘",color:"blue"};
 function toast(t){const e=$("#toast");if(!e)return;e.textContent=t;e.classList.add("show");clearTimeout(window._tt);window._tt=setTimeout(()=>e.classList.remove("show"),2200)}
 function saveLocal(){localStorage.setItem("bt_results",JSON.stringify(state.results));localStorage.setItem("bt_favs",JSON.stringify(state.favorites))}
-function nav(r){if(window.ExamLock?.isActive?.()&&!state.quiz)window.ExamLock.exit();if(window.ExamLock?.isActive?.()){window.ExamLock.restoreRoute();window.dispatchEvent(new CustomEvent("bt:exam-locked-click"));return}if(location.hash.slice(1)!==r){location.hash=r}else{state.route=r;render()}$("#sidebar")?.classList.remove("open");scrollTo({top:0,behavior:"smooth"})}
+function nav(r){if(window.ExamLock?.isActive?.()&&!state.quiz)window.ExamLock.exit();if(window.ExamLock?.isActive?.()){window.ExamLock.warn?.();window.ExamLock.restoreRoute();return}if(location.hash.slice(1)!==r){location.hash=r}else{state.route=r;render()}$("#sidebar")?.classList.remove("open");scrollTo({top:0,behavior:"smooth"})}
 function metric(i,n,l){return `<div class="metric"><span>${i}</span><div><b>${n}</b><small>${l}</small></div></div>`}
 async function downloadProtected(path,name){try{const r=await fetch(path,{headers:API.token?{Authorization:"Bearer "+API.token}:{}});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.error||"Không tải được file")}const b=await r.blob(),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u)}catch(e){toast(e.message)}}
 async function restore(){const token=API.token;if(!token)return;try{const j=await API.get("/api/me");if(API.token===token&&(!state.user?.id||state.user.pendingProfile))state.user=j.user}catch(e){if(API.token===token&&!state.user?.id){if(e.status===401&&!token.includes(".")){API.setToken("");state.user=null}else state.user={name:"Đang khôi phục tài khoản",role:"pending",pendingProfile:true,syncError:true,syncErrorMessage:e.message}}}}
@@ -370,7 +370,7 @@ async function render(){
 }
 function filterLessons(){const q=norm($("#lessonSearch")?.value),g=$("#gradeFilter")?.value||"",lv=$("#levelFilter")?.value||"",s=state.subjectFilter;const a=D.lessons.filter(l=>(!q||norm(l.title+" "+subj(l.subject).name+" "+(l.topic||"")).includes(q))&&(!g||String(l.grade)===g)&&(!lv||l.level===lv)&&(!s||l.subject===s));$("#lessonResults").innerHTML=a.map(lessonRow).join("")||'<div class="empty">Không tìm thấy.</div>';bind()}
 function persistQuiz(){if(!state.quiz)return;try{dr().save(state.quiz,state.user);window.OfflineSyncQueue?.saveDraft?.({kind:"quiz",quiz:state.quiz});return true}catch(e){toast("Không lưu được bài: "+e.message);return false}}
-function saveExit(){if(!persistQuiz())return;window.StudentExamProctor?.stop();window.ExamLock?.exit();nav("home")}
+function saveExit(){persistQuiz();window.ExamLock?.warn?.()}
 async function beginQuiz(q){const owner=state.user?.id;try{await window.PerfLoader.ensureRoute("practice");if(state.user?.pendingProfile||owner!==state.user?.id)return toast("Chờ xác thực tài khoản");state.quiz=dr().match(state.user,q)||q;if(persistQuiz())openPractice()}catch(e){toast(e.message)}}
 function openPractice(){
  if(!state.quiz?.questions?.length)return toast("Không tìm thấy câu hỏi của bài tập.");
@@ -387,7 +387,7 @@ function startQuiz(subject,grade,assignmentId=null,lessonId="",durationMin=15){
  if(!qs.length)qs=D.questions.slice(0,30);
  beginQuiz({subject,grade,assignmentId,lessonId,durationMin,questions:qs.slice(0,30),i:0,answers:{},marked:[],start:Date.now()})
 }
-function fallbackQuiz(z){window.PracticeFallback?.mount?.(z,{onAnswer:a=>{z.answers[z.questions[z.i].id]=a;persistQuiz();quiz()},onNext:d=>{z.i=Math.max(0,Math.min(z.questions.length-1,z.i+d));persistQuiz();quiz()},onExit:saveExit,onSubmit:()=>{if(confirm("Bạn chắc chắn muốn nộp bài?"))finishQuiz()}});window.StudentExamProctor?.start(Number(z.durationMin||D.examSets?.find(t=>t.examId===z.examId)?.time||z.time)||15,z.start);window.StudentExamProctor?.attach($("#timer"),()=>finishQuiz(true))}
+function fallbackQuiz(z){window.PracticeFallback?.mount?.(z,{onAnswer:a=>{z.answers[z.questions[z.i].id]=a;persistQuiz();quiz()},onNext:d=>{z.i=Math.max(0,Math.min(z.questions.length-1,z.i+d));persistQuiz();quiz()},onExit:saveExit,onSubmit:()=>{if(confirm("Bạn chắc chắn muốn nộp bài?"))finishQuiz()}});window.ExamLock?.enter();window.StudentExamProctor?.start(Number(z.durationMin||D.examSets?.find(t=>t.examId===z.examId)?.time||z.time)||15,z.start);window.StudentExamProctor?.attach($("#timer"),()=>finishQuiz(true))}
 function quiz(){
  const z=state.quiz;if(!z?.questions?.length){state.quiz=null;nav("subjects");return}z.i=Math.max(0,Math.min(z.questions.length-1,Number(z.i)||0));const q=z.questions[z.i],set=z.examId?(D.examSets||[]).find(t=>t.examId===z.examId):null,timeMin=Number(z.durationMin||set?.time||z.time)||15;
  window.StudentExamProctor?.start(timeMin,z.start);
@@ -399,7 +399,7 @@ function quiz(){
   title:dr().title(z,D),canExit:true,
   subject:q.subject||z.subject,grade:z.grade,index:z.i,questions:z.questions,answers:z.answers,timeMin,bodyHtml:body,typeLabel:"Trắc nghiệm"
  });
- if(z.examId)window.ExamLock?.enter({title:z.customTitle||set?.title||"Bài kiểm tra"});else window.ExamLock?.exit();
+ window.ExamLock?.enter({title:dr().title(z,D)});
  $$("[data-answer]").forEach(b=>b.onclick=()=>{z.answers[q.id]=Number(b.dataset.answer);persistQuiz();quiz()});
  $("#lockedPrev").onclick=()=>{if(z.i>0){z.i--;persistQuiz();quiz()}};
  $("#lockedNext").onclick=()=>{if(z.i<z.questions.length-1){z.i++;persistQuiz();quiz()}};

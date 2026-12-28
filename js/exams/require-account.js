@@ -5,9 +5,9 @@ window.ExamAccountGate=(()=>{
   if(pending)return pending;
   account=null;ownerUid="";
   pending=(async()=>{
-   if(!window.SupabaseApp){lastReason="sdk";return false}
-   await window.SupabaseApp.ready();
-   const session=await window.SupabaseApp.session();
+   let session=null;
+   try{session=await window.SupabaseApp?.session?.()}catch(e){if(!window.API?.token)throw e}
+   // Even if the SDK is unavailable, a retained token must be verified by the server below.
    const token=session?.access_token||window.API?.token;
    if(!token){lastReason="missing";return false}
    window.API.setToken(token);

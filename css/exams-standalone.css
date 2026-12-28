@@ -76,3 +76,7 @@ body{background:#f4f7fc;color:#172b49}
 .exam-top{position:sticky;top:0;z-index:5;background:white;padding:10px 0;align-items:center}.exam-top>strong{flex:1;min-width:0}.exam-clock{display:grid;gap:3px;min-width:135px;text-align:center;padding:9px 14px;border-radius:12px;background:#e8f3ff;color:#1555a0}.exam-clock small{font-size:12px;font-weight:700}.exam-clock strong{font-size:25px;line-height:1.2;font-variant-numeric:tabular-nums}.exam-clock.urgent{background:#ffe9e9;color:#b91c1c}@media(max-width:600px){.exam-top{gap:8px}.exam-clock{min-width:112px;padding:8px}.exam-clock strong{font-size:22px}}
 
 .exam-save-exit{margin-top:12px;background:#e8f3ff;color:#175eac;border:1px solid #cfe2fa}.exam-save-exit:hover{background:#d6e9ff}
+
+.exam-leave-alert{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 30px));background:#fff3f2;color:#9c2024;border:2px solid #e85b62;border-radius:16px;padding:18px 20px;z-index:10050;box-shadow:0 10px 40px #91272b33;font-size:15px;line-height:1.5}
+.exam-leave-alert[hidden]{display:none}.exam-leave-alert strong{font-size:18px;color:#a91f26}.exam-leave-alert p{margin:10px 0 14px}.exam-leave-alert button{border:0;border-radius:9px;padding:11px 16px;background:#b92b31;color:white;font-weight:700;cursor:pointer}
+.exam-focus-notice{margin:0 0 14px;padding:11px 14px;background:#fff3f2;color:#a91f26;border-radius:10px;font-weight:700}

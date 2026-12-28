@@ -7,8 +7,8 @@ window.LockedExamUI=(()=>{
   const nav=questions.map((q,i)=>{const answered=Object.prototype.hasOwnProperty.call(answers,q.id);return `<button class="locked-qnav ${i===index?"current":answered?"done":""}" data-qindex="${i}">${i+1}</button>`}).join("");
   return `<section class="locked-exam-shell">
    <div class="locked-exam-banner">
-    <div class="locked-banner-title"><span class="locked-banner-icon">🔒</span><div><h1>Chế độ làm bài kiểm tra</h1><p>${canExit?"Bài làm tự động lưu. Có thể về trang chủ và làm tiếp.":"Trong thời gian làm bài, các chức năng khác bị khóa."}</p></div></div>
-    <div class="locked-banner-warning"><span>❗</span><b>Thời gian vẫn tiếp tục tính khi em rời bài.</b></div>
+    <div class="locked-banner-title"><span class="locked-banner-icon">🔒</span><div><h1>Chế độ làm bài kiểm tra</h1><p>Không rời màn hình làm bài khi chưa nộp. Đáp án tự động lưu.</p></div></div>
+    <div class="locked-banner-warning"><span>❗</span><b>Rời bài hoặc chuyển tab sẽ bị cảnh báo.</b></div>
    </div>
 
    <div class="locked-exam-grid">
@@ -18,7 +18,7 @@ window.LockedExamUI=(()=>{
       <div><h2>${esc(title)}</h2><div class="locked-meta"><span>⚙️ ${subjectName(subject)}</span><span>📋 ${total} câu</span><span>🕘 ${timeMin} phút</span></div></div>
      </div>
 
-     ${canExit?'<button class="locked-secondary" id="lockedSaveExit">← Lưu và về trang chủ</button>':""}
+     ${canExit?'<button class="locked-secondary" id="lockedSaveExit">← Về trang chủ</button>':""}
      <div class="locked-timer-card"><span class="locked-timer-icon">◷</span><div><small>Thời gian còn lại</small><b id="timer">--:--</b></div></div>
      <div class="locked-progress-card">
       <b>Câu ${index+1}/${total}</b><div class="locked-progress"><span style="width:${pct}%"></span></div><span>Hoàn thành ${pct}%</span>

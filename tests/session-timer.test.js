@@ -43,3 +43,10 @@ test("standalone draft resumes original questions, selected answer, and deadline
  assert.match(host.innerHTML,/Thời gian còn lại/);assert.match(host.innerHTML,/1:00/);assert.match(host.innerHTML,/answer selected/);
  const saved=JSON.parse(localStorage.getItem("bt_standalone_exam_standard"));assert.equal(saved.deadline,121000);assert.equal(saved.answers.q1,0);
 });
+
+test("retained token may resume an exam when SDK setup fails, but server approval is required",async()=>{
+ let status=200;const window={SupabaseApp:{session:async()=>{throw Error("SDK unavailable")}},API:{token:"retained-token",setToken(t){this.token=t},async get(){if(status!==200)throw Object.assign(Error("not verified"),{status});return {user:{id:"verified-account"}}}}};
+ vm.runInNewContext(read("js/exams/require-account.js"),{window,console});
+ assert.equal(await window.ExamAccountGate.check(),true);assert.equal(window.ExamAccountGate.account.id,"verified-account");
+ status=401;assert.equal(await window.ExamAccountGate.check(),false);assert.equal(window.ExamAccountGate.account,null);assert.equal(window.API.token,"retained-token");
+});

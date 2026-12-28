@@ -10,8 +10,8 @@
  function saveDraft(){if(!exam)return false;try{if(DR)DR.saveStandalone(MODE,exam);else localStorage.setItem(DRAFT,JSON.stringify(exam));return true}catch{return false}}
  function clearDraft(d){try{if(DR)DR.clearStandalone(MODE,d);else if(readDraft()?.clientSubmissionId===d.clientSubmissionId)localStorage.removeItem(DRAFT)}catch{}}
  function tick(){if(!exam)return;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));const el=document.querySelector("#countdown");if(el){el.textContent=clock();el.closest(".exam-clock")?.classList.toggle("urgent",seconds<=300)}if(seconds===0)void finish(true)}
- function run(draft){stop();exam=draft;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));saveDraft();paint();timer=setInterval(tick,1000);tick()}
- function stop(){if(timer){clearInterval(timer);timer=null;}}
+ function run(draft){stop();exam=draft;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));saveDraft();paint();window.ExamLock?.enter({root:"#examApp .exam-running",title:exam.info.title});timer=setInterval(tick,1000);tick()}
+ function stop(){if(timer){clearInterval(timer);timer=null;}window.ExamLock?.exit()}
  function err(e){host.innerHTML='<section class="panel"><h2>Không thể mở đề</h2><p>'+esc(e?.message||e)+'</p><button id="back">Quay lại danh sách</button></section>';document.querySelector("#back").onclick=list;stop();}
  function list(){
   stop();exam=null;
@@ -81,14 +81,14 @@
   const groups=[{name:"Phần I · Trắc nghiệm",type:"mcq"},{name:"Phần II · Đúng / Sai",type:"truefalse"},{name:"Phần III · Trả lời ngắn",type:"essay"}];
   const kind=t==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(t)?"essay":"mcq";
   const groupButtons=groups.map(g=>{const count=exam.questions.filter(x=>(x.examType==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(x.examType)?"essay":"mcq")===g.type).length;const first=exam.questions.findIndex(x=>(x.examType==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(x.examType)?"essay":"mcq")===g.type);return count?'<button type="button" class="section-tab '+(kind===g.type?'active':'')+'" data-section="'+first+'">'+g.name+' <small>('+count+')</small></button>':""}).join("");
-  host.innerHTML='<section class="panel"><div class="exam-sections">'+groupButtons+'</div><div class="exam-top"><strong>'+esc(exam.info.title)+'</strong><div class="exam-clock"><small>Thời gian còn lại</small><strong>⏱ <span id="countdown">'+clock()+'</span></strong></div></div><button id="examSaveExit" class="exam-save-exit">← Lưu và về trang chủ</button><p>Câu '+(exam.i+1)+' / '+exam.questions.length+'</p><h2>'+esc(q.q)+'</h2>'+answer+'<div class="actions"><button id="prev" '+(exam.i===0?"disabled":"")+'>← Trước</button><button id="next" '+(exam.i===exam.questions.length-1?"disabled":"")+'>Tiếp →</button><button id="submit" class="submit">Nộp bài</button></div><div class="numbers">'+exam.questions.map((q,i)=>'<button class="'+(i===exam.i?"current":"")+'" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div></section>';
+  host.innerHTML='<section class="panel exam-running"><p class="exam-focus-notice">🔒 Không rời bài hoặc chuyển tab khi chưa nộp.</p><div class="exam-sections">'+groupButtons+'</div><div class="exam-top"><strong>'+esc(exam.info.title)+'</strong><div class="exam-clock"><small>Thời gian còn lại</small><strong>⏱ <span id="countdown">'+clock()+'</span></strong></div></div><button id="examSaveExit" class="exam-save-exit">← Về trang chủ</button><p>Câu '+(exam.i+1)+' / '+exam.questions.length+'</p><h2>'+esc(q.q)+'</h2>'+answer+'<div class="actions"><button id="prev" '+(exam.i===0?"disabled":"")+'>← Trước</button><button id="next" '+(exam.i===exam.questions.length-1?"disabled":"")+'>Tiếp →</button><button id="submit" class="submit">Nộp bài</button></div><div class="numbers">'+exam.questions.map((q,i)=>'<button class="'+(i===exam.i?"current":"")+'" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div></section>';
   host.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{exam.answers[q.id]=t==="truefalse"?b.dataset.choice:Number(b.dataset.choice);saveDraft();paint();});
   host.querySelector("#fill")?.addEventListener("input",persistAnswer);
   host.querySelectorAll("[data-pair]").forEach(el=>el.onchange=persistAnswer);
   host.querySelector("#prev").onclick=()=>move(exam.i-1);host.querySelector("#next").onclick=()=>move(exam.i+1);
   host.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>move(Number(b.dataset.section)));
   host.querySelectorAll("[data-index]").forEach(b=>b.onclick=()=>move(Number(b.dataset.index)));
-  host.querySelector("#examSaveExit").onclick=()=>{if(!persistAnswer()){alert("Không thể lưu bài. Hãy kiểm tra dung lượng lưu trữ trước khi thoát.");return}stop();window.location.href="/#home"};
+  host.querySelector("#examSaveExit").onclick=()=>{persistAnswer();window.ExamLock?.warn?.()};
   host.querySelector("#submit").onclick=()=>{persistAnswer();if(confirm("Nộp bài kiểm tra?"))finish(false);};
  }
  function move(i){persistAnswer();exam.i=Math.max(0,Math.min(exam.questions.length-1,i));saveDraft();paint();}
