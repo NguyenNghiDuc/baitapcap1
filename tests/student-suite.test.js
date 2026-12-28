@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("fs"),path=require("path");
 const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"index.html"),"utf8"),app=fs.readFileSync(path.join(root,"js","app.js"),"utf8"),loader=fs.readFileSync(path.join(root,"js","perf","loader.js"),"utf8");
 const modules=["dashboard","goals","formulas","vocab","accessibility","notes","review","quick-practice","study-path","language","quiz-tools","adaptive","speech","schedule","worksheet","profile-stats","missions","leaderboard","bookmarks","prep-plan","writing","handwriting","sync","target-score","topics","math-work","settings","update-center","offline-center","smart-notify","exam-proctor","rewards","game-map","friends","ai-question","ocr-scan","advanced-dashboard","parent-lock","certificate","help-feedback","i18n","personal-exam","mastery","interactive-exercises","feature-hub","registry","history-compare","performance-mode","chapter-achievements"];
-const core=["quiz-tools","review","adaptive","exam-proctor","rewards","mastery","i18n","accessibility","parent-lock","registry"];
+const core=["review","adaptive","exam-proctor","rewards","mastery","i18n","accessibility","parent-lock","registry"];
 test("student modules are split into separate files",()=>{for(const m of modules)assert.ok(fs.existsSync(path.join(root,"js","student",m+".js")),m)});
 test("core scripts load before app and advanced modules are lazy-loadable",()=>{
  const api=html.indexOf("js/api.js"),appIndex=html.indexOf("js/app.js");assert.ok(api>0&&api<appIndex);

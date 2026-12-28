@@ -83,3 +83,18 @@ test("signed-in admin sees a read-only performance diagnostics dashboard",async(
  await expect(page.getByRole("heading",{name:/Hiệu năng API/})).toBeVisible();
  await expect(page.getByRole("heading",{name:/Kiểm tra máy chủ/})).toBeVisible();
 });
+
+test("grade 4 multiplication and division lessons appear in the library and are playable",async({page})=>{
+ await page.goto("/#subjects");
+ for(const lesson of ["mul-one","mul-two","div-one","div-two","div-rem","mul-div-ten","mul-div-x","mul-div-word"]){
+  await expect(page.locator(`#lessonResults [data-lesson="g4-${lesson}"]`)).toHaveCount(1);
+ }
+ await page.locator('#lessonResults [data-lesson="g4-div-rem"]').click();
+ await expect(page).toHaveURL(/#practice$/);
+ await expect(page.locator(".locked-progress-card")).toContainText("Câu 1/30");
+ await expect(page.locator(".locked-question-card h2")).toContainText("thương và số dư");
+ await expect(page.locator(".locked-question-card [data-answer]")).toHaveCount(4);
+ await page.locator(".locked-question-card [data-answer]").first().click();
+ await page.locator("#lockedNext").click();
+ await expect(page.locator(".locked-progress-card")).toContainText("Câu 2/30");
+});

@@ -22,6 +22,7 @@ window.PerfLoader=(()=>{
   submissions:["/css/grade-reviews.css","/css/admin-console.css"]
  };
  const routeFiles={
+  practice:["/js/student/quiz-tools.js"],
   teacher:["/js/teacher/overview.js"],
   classInsights:["/js/teacher/class-insights.js"],
   gradeReviews:["/js/teacher/grade-reviews.js"],
@@ -56,7 +57,7 @@ window.PerfLoader=(()=>{
  async function script(src){
   if(loaded.has(src))return loaded.get(src);
   if(document.querySelector(`script[data-lazy-src="${src}"]`))return Promise.resolve();
-  const resolved=await versioned(src);const p=new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=resolved;s.async=true;s.dataset.lazySrc=src;s.onload=()=>resolve();s.onerror=()=>{loaded.delete(src);reject(new Error("Không tải được "+src))};document.head.appendChild(s)});
+  const p=versioned(src).then(resolved=>new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=resolved;s.async=true;s.dataset.lazySrc=src;s.onload=()=>resolve();s.onerror=()=>{s.remove();loaded.delete(src);reject(new Error("Không tải được "+src))};document.head.appendChild(s)}));
   loaded.set(src,p);return p
  }
  async function style(src){

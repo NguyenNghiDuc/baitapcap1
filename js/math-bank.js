@@ -63,4 +63,50 @@ function geoVolume5(){
  [{lessonId:"g5-geo-plane",id:504,grade:5,title:"Tam giác, hình thang, hình tròn — 30 câu",topic:"Hình học",level:"Trung bình → Khó",desc:"Diện tích các hình phẳng"},geoPlane5()],
  [{lessonId:"g5-geo-volume",id:505,grade:5,title:"Thể tích hình hộp & lập phương — 30 câu",topic:"Hình học",level:"Trung bình → Khó",desc:"Diện tích, thể tích hình khối"},geoVolume5()]
 ].forEach(([m,qs])=>addLesson(m,qs));
+const extra=[
+ ["mul-one","Nhân với số có một chữ số","Phép nhân","Dễ","Đặt tính nhân số có nhiều chữ số"],
+ ["mul-two","Nhân với số có hai chữ số","Phép nhân","Trung bình","Luyện các tích riêng"],
+ ["div-one","Chia cho số có một chữ số","Phép chia","Dễ","Đặt tính rồi kiểm tra thương"],
+ ["div-two","Chia cho số có hai chữ số","Phép chia","Trung bình","Tìm thương bằng phép chia"],
+ ["div-rem","Chia có dư","Phép chia","Khó","Xác định thương và số dư"],
+ ["mul-div-ten","Nhân chia với 10, 100, 1000","Nhân chia","Dễ","Tính nhẩm với số tròn chục"],
+ ["mul-div-x","Tìm x trong phép nhân chia","Nhân chia","Trung bình","Tìm thành phần chưa biết"],
+ ["mul-div-word","Bài toán có lời văn: nhân chia","Nhân chia","Khó","Vận dụng vào thực tế"]
+];
+extra.forEach(([key,title,topic,level,desc],k)=>{
+ const lessonId="g4-"+key,qs=[];
+ for(let i=0;i<30;i++){
+  const a=136+73*i,b=k%2?12+(i*7)%88:2+i%8,n=a*b;
+  let t,r,w,e,type;
+  if(k<2){
+   t=`${a} × ${b} = ?`;r=n;w=[n+a,n-a,n+b];type="multiplication";
+   e=k===0?`Nhân từng hàng từ phải sang trái và nhớ sang hàng kế tiếp. ${a} × ${b} = ${n}.`:`${b} = ${b-b%10} + ${b%10}. Tính ${a} × ${b-b%10} = ${a*(b-b%10)}, ${a} × ${b%10} = ${a*(b%10)}. Cộng hai tích được ${n}.`;
+  }else if(k<4){
+   t=`${n} : ${b} = ?`;r=a;w=[a+1,a-1,a+b];type="division";
+   e=`Chia từ hàng cao nhất đến hàng đơn vị. Kiểm tra: ${a} × ${b} = ${n}, nên thương là ${a}.`;
+  }else if(k===4){
+   const d=i<10?b:12+(i*7)%88,m=1+i%(d-1),v=a*d+m;
+   t=`${v} : ${d} có thương và số dư là bao nhiêu?`;r=`${a} dư ${m}`;w=[`${a+1} dư ${m}`,`${a-1} dư ${m}`,`${a} dư ${m-1}`];type="division-remainder";
+   e=`${d} × ${a} = ${a*d}. Ta còn ${v} − ${a*d} = ${m}. Vì ${m} < ${d}, thương là ${a}, số dư là ${m}.`;
+  }else if(k===5){
+   const p=10**(1+i%3),v=a*p,mul=i%2===0;
+   t=mul?`${a} × ${p} = ?`:`${v} : ${p} = ?`;r=mul?v:a;w=[r*10,r+1,r-1];type=mul?"multiplication":"division";
+   e=`Khi ${mul?"nhân":"chia hết"} với ${p}, ${mul?"thêm":"bỏ"} ${1+i%3} chữ số 0 ở bên phải số tự nhiên. Kết quả là ${r}.`;
+  }else if(k===6){
+   const mode=i%3;
+   if(mode===0){t=`Tìm x: x × ${b} = ${n}`;r=a;e=`Lấy tích chia cho thừa số đã biết: x = ${n} : ${b} = ${r}.`}
+   else if(mode===1){t=`Tìm x: x : ${b} = ${a}`;r=n;e=`Lấy thương nhân với số chia: x = ${a} × ${b} = ${r}.`}
+   else{t=`Tìm x: ${n} : x = ${a}`;r=b;e=`Lấy số bị chia chia cho thương: x = ${n} : ${a} = ${r}.`}
+   w=[r+1,r-1,r+10];type="find-x";
+  }else{
+   const [group,unit]=[["hộp","chiếc bút"],["thùng","quyển vở"],["giá sách","cuốn sách"],["túi","chiếc kẹo"],["thùng","quả cam"]][i%5],mul=i%2===0,c=12+2*i,total=c*b;
+   t=mul?`Có ${b} ${group}, mỗi ${group} có ${c} ${unit}. Hỏi có tất cả bao nhiêu ${unit}?`:`Có ${total} ${unit}, chia đều vào ${b} ${group}. Mỗi ${group} có bao nhiêu ${unit}?`;
+   r=mul?total:c;w=[r+1,r-1,r+b];e=`${mul?"Lấy số mỗi nhóm nhân với số nhóm: "+c+" × "+b:"Lấy tổng số chia cho số nhóm: "+total+" : "+b} = ${r} (${unit}).`;type="word-problem";
+  }
+  qs.push(q(lessonId,4,i<10?"Dễ":i<22?"Trung bình":"Khó",t,r,w,e,type));
+ }
+ addLesson({lessonId,id:406+k,grade:4,title,topic,level,desc},qs);
+});
+D.lessons.splice(D.lessons.findIndex(l=>l.lessonId==="g4-common"),0,...D.lessons.splice(-extra.length));
+
 })();
