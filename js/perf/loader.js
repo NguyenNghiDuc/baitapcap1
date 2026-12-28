@@ -22,7 +22,7 @@ window.PerfLoader=(()=>{
   submissions:["/css/grade-reviews.css","/css/admin-console.css"]
  };
  const routeFiles={
-  practice:["/js/student/quiz-tools.js"],
+  home:["/js/exams/draft-resume.js"],practice:["/js/exams/draft-resume.js","/js/student/quiz-tools.js"],
   teacher:["/js/teacher/overview.js"],
   classInsights:["/js/teacher/class-insights.js"],
   gradeReviews:["/js/teacher/grade-reviews.js"],

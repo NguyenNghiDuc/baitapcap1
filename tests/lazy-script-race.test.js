@@ -6,9 +6,9 @@ test("concurrent route renders load a lazy script only once and await its comple
  const window={addEventListener(){}};
  const fetch=()=>new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({hashes:{}})})});
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../js/perf/loader.js"),"utf8"),{window,document,fetch,setTimeout:()=>0,clearTimeout,console});
- const one=window.PerfLoader.ensureRoute("practice"),two=window.PerfLoader.ensureRoute("practice");
+ const one=window.PerfLoader.ensureRoute("teacher"),two=window.PerfLoader.ensureRoute("teacher");
  release();await new Promise(resolve=>setImmediate(resolve));
- assert.equal(scripts.length,1);assert.equal(scripts[0].dataset.lazySrc,"/js/student/quiz-tools.js");
+ assert.equal(scripts.length,1);assert.equal(scripts[0].dataset.lazySrc,"/js/teacher/overview.js");
  scripts[0].onload();await Promise.all([one,two]);
- await window.PerfLoader.ensureRoute("practice");assert.equal(scripts.length,1);
+ await window.PerfLoader.ensureRoute("teacher");assert.equal(scripts.length,1);
 });

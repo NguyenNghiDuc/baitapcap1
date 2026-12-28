@@ -2,13 +2,13 @@
  "use strict";
  const host=document.querySelector("#examApp"),advancedMode=document.body.dataset.examMode==="advanced",B=advancedMode?window.AdvancedExamBank:window.TermExamBank,I=window.ExamInteraction;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const DRAFT="bt_standalone_exam_"+(advancedMode?"advanced":"standard");
+ const MODE=advancedMode?"advanced":"standard",DRAFT="bt_standalone_exam_"+MODE,DR=window.DraftResume;
  let exam=null,seconds=0,timer=null,starting=false,page=0,filters={grade:"4",subject:"math",semester:advancedMode?"":"1",stage:advancedMode?"":"1"};
  const names={math:"Toán",vietnamese:"Tiếng Việt",english:"Tiếng Anh"};
  const types=["math","vietnamese","english"];
- function readDraft(){try{return JSON.parse(localStorage.getItem(DRAFT)||"null")}catch{return null}}
- function saveDraft(){if(exam)try{localStorage.setItem(DRAFT,JSON.stringify(exam))}catch{}}
- function clearDraft(id){try{if(readDraft()?.clientSubmissionId===id)localStorage.removeItem(DRAFT)}catch{}}
+ function readDraft(owner){if(DR&&owner)return DR.standalone(MODE,owner);try{return JSON.parse(localStorage.getItem(DRAFT)||"null")}catch{return null}}
+ function saveDraft(){if(!exam)return false;try{if(DR)DR.saveStandalone(MODE,exam);else localStorage.setItem(DRAFT,JSON.stringify(exam));return true}catch{return false}}
+ function clearDraft(d){try{if(DR)DR.clearStandalone(MODE,d);else if(readDraft()?.clientSubmissionId===d.clientSubmissionId)localStorage.removeItem(DRAFT)}catch{}}
  function tick(){if(!exam)return;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));const el=document.querySelector("#countdown");if(el){el.textContent=clock();el.closest(".exam-clock")?.classList.toggle("urgent",seconds<=300)}if(seconds===0)void finish(true)}
  function run(draft){stop();exam=draft;seconds=Math.max(0,Math.ceil((exam.deadline-Date.now())/1000));saveDraft();paint();timer=setInterval(tick,1000);tick()}
  function stop(){if(timer){clearInterval(timer);timer=null;}}
@@ -57,19 +57,19 @@
   }
   starting=false;
   if(!Array.isArray(questions)||questions.length<1){err("Đề không có câu hỏi hợp lệ.");return;}
-  const saved=readDraft(),owner=gate.account.id;
+  const owner=gate.account.id,saved=readDraft(owner);
   if(saved?.owner===owner&&validDraft(saved)){run(saved);return}
   const duration=Number(minutes)>0?Number(minutes):60,started=Date.now();
   try{run({info,questions:I.prepareQuestions(questions),i:0,answers:{},started,duration,deadline:started+duration*60000,owner,ownerUid:gate.ownerUid,account:window.ResultAccount?.fromUser?.(gate.account)||{},clientSubmissionId:crypto.randomUUID?.()||("exam-"+started+"-"+Math.random().toString(36).slice(2))})}catch(e){err(e);}
  }
  function validDraft(d){return d?.questions?.length>0&&Number.isInteger(d.i)&&d.i>=0&&d.i<d.questions.length&&d.answers&&d.info&&Number.isFinite(d.deadline)&&typeof d.clientSubmissionId==="string"}
- async function resume(){const saved=readDraft();if(!validDraft(saved)){list();return}const gate=window.ExamAccountGate;if(!await gate?.check()){gate?.prompt(host);const retry=host.querySelector("#examRetryLogin"),back=host.querySelector("#examBackToList");if(retry)retry.onclick=resume;if(back)back.onclick=list;return}if(saved.owner!==gate.account.id){list();return}run(saved)}
+ async function resume(){if(!(DR?DR.hasStandalone(MODE):validDraft(readDraft()))){list();return}const gate=window.ExamAccountGate;if(!await gate?.check()){gate?.prompt(host);const retry=host.querySelector("#examRetryLogin"),back=host.querySelector("#examBackToList");if(retry)retry.onclick=resume;if(back)back.onclick=list;return}const saved=readDraft(gate.account.id);if(!validDraft(saved)||saved.owner!==gate.account.id){list();return}run(saved)}
  function clock(){return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");}
  function persistAnswer(){
   const q=exam.questions[exam.i],t=q.examType||"mcq";
   if(["fill","essay","shortanswer"].includes(t))exam.answers[q.id]=document.querySelector("#fill")?.value.trim()||"";
   if(t==="matching"){const vals={};host.querySelectorAll("[data-pair]").forEach(el=>{vals[el.dataset.pair]=el.value});exam.answers[q.id]=vals;}
-  saveDraft();
+  return saveDraft();
  }
  function paint(){
   if(!exam)return;const q=exam.questions[exam.i],v=exam.answers[q.id],t=q.examType||"mcq";
@@ -81,13 +81,14 @@
   const groups=[{name:"Phần I · Trắc nghiệm",type:"mcq"},{name:"Phần II · Đúng / Sai",type:"truefalse"},{name:"Phần III · Trả lời ngắn",type:"essay"}];
   const kind=t==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(t)?"essay":"mcq";
   const groupButtons=groups.map(g=>{const count=exam.questions.filter(x=>(x.examType==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(x.examType)?"essay":"mcq")===g.type).length;const first=exam.questions.findIndex(x=>(x.examType==="truefalse"?"truefalse":["shortanswer","essay","fill"].includes(x.examType)?"essay":"mcq")===g.type);return count?'<button type="button" class="section-tab '+(kind===g.type?'active':'')+'" data-section="'+first+'">'+g.name+' <small>('+count+')</small></button>':""}).join("");
-  host.innerHTML='<section class="panel"><div class="exam-sections">'+groupButtons+'</div><div class="exam-top"><strong>'+esc(exam.info.title)+'</strong><div class="exam-clock"><small>Thời gian còn lại</small><strong>⏱ <span id="countdown">'+clock()+'</span></strong></div></div><p>Câu '+(exam.i+1)+' / '+exam.questions.length+'</p><h2>'+esc(q.q)+'</h2>'+answer+'<div class="actions"><button id="prev" '+(exam.i===0?"disabled":"")+'>← Trước</button><button id="next" '+(exam.i===exam.questions.length-1?"disabled":"")+'>Tiếp →</button><button id="submit" class="submit">Nộp bài</button></div><div class="numbers">'+exam.questions.map((q,i)=>'<button class="'+(i===exam.i?"current":"")+'" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div></section>';
+  host.innerHTML='<section class="panel"><div class="exam-sections">'+groupButtons+'</div><div class="exam-top"><strong>'+esc(exam.info.title)+'</strong><div class="exam-clock"><small>Thời gian còn lại</small><strong>⏱ <span id="countdown">'+clock()+'</span></strong></div></div><button id="examSaveExit" class="exam-save-exit">← Lưu và về trang chủ</button><p>Câu '+(exam.i+1)+' / '+exam.questions.length+'</p><h2>'+esc(q.q)+'</h2>'+answer+'<div class="actions"><button id="prev" '+(exam.i===0?"disabled":"")+'>← Trước</button><button id="next" '+(exam.i===exam.questions.length-1?"disabled":"")+'>Tiếp →</button><button id="submit" class="submit">Nộp bài</button></div><div class="numbers">'+exam.questions.map((q,i)=>'<button class="'+(i===exam.i?"current":"")+'" data-index="'+i+'">'+(i+1)+'</button>').join("")+'</div></section>';
   host.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{exam.answers[q.id]=t==="truefalse"?b.dataset.choice:Number(b.dataset.choice);saveDraft();paint();});
   host.querySelector("#fill")?.addEventListener("input",persistAnswer);
   host.querySelectorAll("[data-pair]").forEach(el=>el.onchange=persistAnswer);
   host.querySelector("#prev").onclick=()=>move(exam.i-1);host.querySelector("#next").onclick=()=>move(exam.i+1);
   host.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>move(Number(b.dataset.section)));
   host.querySelectorAll("[data-index]").forEach(b=>b.onclick=()=>move(Number(b.dataset.index)));
+  host.querySelector("#examSaveExit").onclick=()=>{if(!persistAnswer()){alert("Không thể lưu bài. Hãy kiểm tra dung lượng lưu trữ trước khi thoát.");return}stop();window.location.href="/#home"};
   host.querySelector("#submit").onclick=()=>{persistAnswer();if(confirm("Nộp bài kiểm tra?"))finish(false);};
  }
  function move(i){persistAnswer();exam.i=Math.max(0,Math.min(exam.questions.length-1,i));saveDraft();paint();}
@@ -108,7 +109,7 @@
   const payload={clientSubmissionId,title:result.title,subject:result.subject,grade:result.grade,
    correct,total:result.total,score,durationSec,wrongQuestionIds:questions.filter(q=>!I.isCorrect(q,done.answers[q.id])).map(q=>q.id)};
   const status=await window.ExamResultSync?.submit(payload,done.ownerUid).catch(e=>({synced:false,message:e?.message||"Lỗi kết nối"}));
-  clearDraft(clientSubmissionId);
+  clearDraft(done);
   const synced=!!status?.synced;
   host.innerHTML='<section class="panel"><h1>'+(auto?"Hết giờ!":"Đã làm xong bài!")+'</h1>'+
    '<h2>Điểm tự kiểm tra: '+score+'% ('+correct+'/'+questions.length+' câu đúng)</h2>'+

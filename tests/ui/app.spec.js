@@ -98,3 +98,59 @@ test("grade 4 multiplication and division lessons appear in the library and are 
  await page.locator("#lockedNext").click();
  await expect(page.locator(".locked-progress-card")).toContainText("Câu 2/30");
 });
+
+test("saved exercise is on Home after reload and resumes its exact question and answer",async({page})=>{
+ await page.goto("/#subjects");
+ await page.locator('#lessonResults [data-lesson="g4-mul-one"]').click();
+ await expect(page.locator(".locked-progress-card")).toContainText("Câu 1/30");
+ await page.locator(".locked-question-card [data-answer]").first().click();
+ await page.locator("#lockedNext").click();
+ await page.locator("#lockedNext").click();
+ const original=await page.evaluate(()=>JSON.parse(localStorage.getItem("bt_quiz")));
+ await page.locator("#lockedSaveExit").click();
+ await expect(page).toHaveURL(/#home$/);
+ await expect(page.locator(".resume-panel")).toContainText("Câu 3/30");
+ await page.reload();
+ await expect(page.locator(".resume-panel")).toContainText("Nhân với số có một chữ số");
+ await page.locator(".resume-panel [data-resume-id]").click();
+ await expect(page.locator(".locked-progress-card")).toContainText("Câu 3/30");
+ const resumed=await page.evaluate(()=>JSON.parse(localStorage.getItem("bt_quiz")));
+ expect(resumed.attemptId).toBe(original.attemptId);expect(resumed.start).toBe(original.start);expect(resumed.answers).toEqual(original.answers);
+ await page.locator('.locked-qnav[data-qindex="0"]').click();
+ await expect(page.locator(".locked-question-card [data-answer]").first()).toHaveClass(/selected/);
+ await page.locator("#lockedSaveExit").click();
+ // Starting a different lesson cannot overwrite the first.
+ await page.locator('[data-start="math"][data-lesson="g4-div-one"]').first().click();
+ await page.locator("#lockedNext").click();
+ await page.locator("#lockedSaveExit").click();
+ await expect(page.locator(".resume-panel [data-resume-id]")).toHaveCount(2);
+ const one=page.locator(".resume-card").filter({hasText:"Nhân với số có một chữ số"});
+ await one.getByRole("button",{name:/Tiếp tục/}).click();
+ await expect(page.locator(".locked-question-card [data-answer]").first()).toHaveClass(/selected/);
+ page.once("dialog",d=>d.accept());
+ await page.locator("#lockedSubmit").click();
+ await expect(page.locator(".result-card")).toBeVisible();
+ await page.goto("/#home");
+ await expect(page.locator(".resume-panel [data-resume-id]")).toHaveCount(1);
+ await expect(page.locator(".resume-panel")).toContainText("Chia cho số có một chữ số");
+});
+test("Home shows a verified account's unfinished standalone exam and opens the saved question",async({page})=>{
+ const user={id:"resume-student",name:"Học sinh",role:"student",email:"resume@example.test",grade:4};
+ await page.route("**/api/public-config",route=>route.fulfill({json:{supabase:{enabled:false},features:{disabled:[]}}}));
+ await page.route("**/api/me",route=>route.fulfill({json:{user}}));
+ await page.addInitScript(({user})=>{
+  if(localStorage.getItem("resume-e2e-seed"))return;
+  localStorage.setItem("resume-e2e-seed","1");localStorage.setItem("bt_token","test-resume-token");
+  const started=Date.now(),questions=[{id:"q1",q:"2 × 3?",options:["6","5","4","3"],answer:0},{id:"q2",q:"8 : 2?",options:["4","2","6","8"],answer:0}];
+  localStorage.setItem("bt_standalone_exam_standard",JSON.stringify({owner:user.id,ownerUid:user.id,account:{accountId:user.id},clientSubmissionId:"fixture-attempt",questions,answers:{q1:0,q2:0},i:1,started,duration:45,deadline:started+45*60000,info:{title:"Đề đang làm",grade:4,subject:"math"}}));
+ },{user});
+ await page.goto("/");
+ const card=page.locator(".resume-card").filter({hasText:"Đề đang làm"});
+ await expect(card).toContainText("Câu 2/2");await card.getByRole("link",{name:/Tiếp tục/}).click();
+ await expect(page).toHaveURL(/kiem-tra\.html/);
+ await expect(page.locator("#examApp")).toContainText("Câu 2 / 2");
+ await expect(page.locator("#examApp .answer.selected")).toContainText("4");
+ await page.locator("#examSaveExit").click();
+ await expect(page).toHaveURL(/#home/);
+ await expect(page.locator(".resume-card").filter({hasText:"Đề đang làm"})).toContainText("Câu 2/2");
+});

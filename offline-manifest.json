@@ -64,6 +64,7 @@
     "/privacy.html",
     "/terms.html",
     "/css/exams.css",
+    "/js/exams/draft-resume.js",
     "/js/exams/interaction.js",
     "/js/exams/term-exams.js",
     "/js/exams/runner.js",
@@ -90,6 +91,7 @@
     "/js/exams/practice-fallback.js"
   ],
   "coreAssets": [
+    "/js/exams/draft-resume.js",
     "/",
     "/index.html",
     "/manifest.webmanifest",

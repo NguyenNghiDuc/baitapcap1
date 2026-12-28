@@ -34,3 +34,11 @@ body.exam-mode-active .content{background:#f6faff}
 @media(max-width:1050px){.locked-exam-grid{grid-template-columns:1fr}.locked-exam-side{grid-template-columns:1fr 1fr}.locked-timer-card{grid-column:1/-1}.locked-exam-banner{grid-template-columns:1fr}.locked-banner-warning{display:none}}
 @media(max-width:700px){body.exam-mode-active .sidebar{display:none}.locked-exam-shell{padding:8px 0}.locked-exam-banner{padding:16px}.locked-banner-icon{width:54px;height:54px}.locked-banner-title h1{font-size:21px}.locked-banner-title p{font-size:12px}.locked-exam-side{grid-template-columns:1fr}.locked-timer-card{grid-column:auto}.locked-progress-card{grid-template-columns:auto 1fr}.locked-progress-card>span{display:none}.locked-question-card h2{font-size:20px}.locked-exam-title-card{padding:14px}.locked-subject-icon{width:52px;height:52px}.locked-qnav-grid{grid-template-columns:repeat(5,1fr)}}
 .locked-timer-card b{font-variant-numeric:tabular-nums}.locked-exam-main>.locked-timer-card{position:sticky;top:64px;z-index:5;border-color:#f7b9bf}
+
+.resume-panel{margin:0 0 18px;border:1px solid #a9d5ff;border-radius:18px;background:var(--surface);box-shadow:0 5px 20px rgba(27,105,184,.09)}
+.resume-panel h2{margin:0 0 6px;font-size:21px}.resume-panel>p{margin:0 0 14px;color:var(--muted);font-size:13px}
+.resume-card{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:13px;padding:15px;margin:10px 0;background:var(--bg)}
+.resume-card>div{flex:1;min-width:0}.resume-card h3{margin:0 0 5px;font-size:16px;overflow-wrap:anywhere}.resume-card p{margin:0 0 5px;color:var(--muted);font-size:13px}
+.resume-card progress{display:block;width:100%;max-width:280px;height:9px;accent-color:#1783e6;margin:8px 0}.resume-card small{font-size:12px;color:var(--muted)}.resume-card .primary{white-space:nowrap;text-align:center;display:inline-block;text-decoration:none}
+#lockedSaveExit{justify-self:start;color:#176bbf;background:#e8f3ff}
+@media(max-width:600px){.resume-card{flex-direction:column;align-items:stretch}.resume-card .primary{width:100%}.resume-card progress{max-width:none}}

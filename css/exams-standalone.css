@@ -74,3 +74,5 @@ body{background:#f4f7fc;color:#172b49}
 @media(max-width:620px){.short-answer-input{max-width:100%;font-size:18px;min-height:50px}}
 
 .exam-top{position:sticky;top:0;z-index:5;background:white;padding:10px 0;align-items:center}.exam-top>strong{flex:1;min-width:0}.exam-clock{display:grid;gap:3px;min-width:135px;text-align:center;padding:9px 14px;border-radius:12px;background:#e8f3ff;color:#1555a0}.exam-clock small{font-size:12px;font-weight:700}.exam-clock strong{font-size:25px;line-height:1.2;font-variant-numeric:tabular-nums}.exam-clock.urgent{background:#ffe9e9;color:#b91c1c}@media(max-width:600px){.exam-top{gap:8px}.exam-clock{min-width:112px;padding:8px}.exam-clock strong{font-size:22px}}
+
+.exam-save-exit{margin-top:12px;background:#e8f3ff;color:#175eac;border:1px solid #cfe2fa}.exam-save-exit:hover{background:#d6e9ff}
