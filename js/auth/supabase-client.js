@@ -1,15 +1,12 @@
 window.SupabaseApp=(()=>{
  let client=null,config=null,readyPromise=null,currentAppUser=null,syncing=null,initPromise=null,onUserCallback=null;
- // Only the configured project's Auth REST calls travel through our same-origin gateway.
- // Keep Storage, Realtime and OAuth browser redirects on the original Supabase project.
+ // Proxy Auth REST only; keep Storage and Realtime direct.
  function authFetch(projectUrl){
   return (input,options)=>{
-   const origin=new URL(projectUrl).origin;
-   const u=new URL(typeof input==="string"||input instanceof URL?input:input.url,projectUrl);
-   if(u.origin===origin&&/^\/auth\/v1\/(token|user|logout|signup|recover|verify|resend)$/.test(u.pathname)){
-    const target="/api/auth/proxy/"+u.pathname.split("/").pop()+u.search;
-    const request=typeof input==="string"||input instanceof URL?target:new Request(new URL(target,location.origin),input);
-    return fetch(request,{...options,cache:"no-store"});
+   const u=new URL(input.url||input,projectUrl);
+   if(u.origin===new URL(projectUrl).origin&&/^\/auth\/v1\/(token|user|logout|signup|recover|verify|resend)$/.test(u.pathname)){
+    const p=u.pathname.replace("/auth/v1/","/api/auth/proxy/")+u.search;
+    return fetch(input instanceof Request?new Request(new URL(p,location.origin),input):p,{...options,cache:"no-store"});
    }
    return fetch(input,options);
   };
@@ -18,8 +15,9 @@ window.SupabaseApp=(()=>{
   if(window.__btPublicConfigPromise)return window.__btPublicConfigPromise;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   const pending=fetch("/api/public-config",{cache:"no-store",signal:controller.signal})
-   .then(async r=>{if(!r.ok)throw new Error("Máy chủ cấu hình đăng nhập chưa sẵn sàng ("+r.status+"). Vui lòng thử lại.");const j=await r.json();if(typeof j?.supabase?.enabled!=="boolean")throw new Error("Cấu hình đăng nhập không hợp lệ");return j})
-   .catch(e=>{if(window.__btPublicConfigPromise===pending)window.__btPublicConfigPromise=null;throw e})
+   .then(r=>{if(!r.ok)throw Error("API đăng nhập chưa sẵn sàng ("+r.status+")");return r.json()})
+   .then(j=>{if(typeof j?.supabase?.enabled!=="boolean")throw Error("Cấu hình đăng nhập không hợp lệ");return j})
+   .catch(e=>{window.__btPublicConfigPromise=null;throw e})
    .finally(()=>clearTimeout(timer));
   window.__btPublicConfigPromise=pending;return pending;
  }
@@ -54,7 +52,7 @@ window.SupabaseApp=(()=>{
      realtime:{params:{eventsPerSecond:10}}
     });
    }
-   // A failed startup must not permanently lose the token-refresh listener.
+   // Recover the refresh listener after failed startup.
    if(client&&onUserCallback&&!initPromise)setTimeout(()=>init(onUserCallback).catch(()=>{}),0);
    return {client,config};
   })().catch(e=>{readyPromise=null;throw e});
@@ -71,7 +69,7 @@ window.SupabaseApp=(()=>{
   if(syncing?.token===sess.access_token)return syncing.promise;
   const request=(async()=>{
    API.setToken(sess.access_token);
-   // Account synchronization is idempotent and may retry once on a transient 502/503/504 cold-start failure.
+   // Idempotent sync can retry a cold start.
    const j=await API.post("/api/auth/sync",{accessToken:sess.access_token},{timeout:15000,retries:1});
    if(!j?.user)throw new Error("Máy chủ chưa trả hồ sơ tài khoản.");
    if(j.user.avatarPath&&client){
@@ -99,7 +97,7 @@ window.SupabaseApp=(()=>{
    const su=sess.user||{},md=su.user_metadata||{};
    if(su.id===authId)return;
    authId=su.id||"";currentAppUser=null;lastError="";
-   // A Supabase session confirms identity, NOT the server-side Admin/teacher/student role.
+   // Only the server assigns roles.
    onUser?.({id:su.id,email:su.email||"",name:String(md.name||md.full_name||su.email?.split("@")[0]||"Người dùng"),role:"pending",avatar:"👤",pendingProfile:true});
   };
   const updateProfile=sess=>{
