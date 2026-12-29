@@ -37,7 +37,8 @@ test("student's live draft and warnings are shared across devices, only their te
  try{
   await other.addInitScript(t=>localStorage.setItem("bt_token",t),token2);
   const second=await other.newPage();await second.goto("/#home");
-  const card=second.locator(".resume-card").filter({hasText:"Nhân với số có một chữ số"});
+  const card=second.locator(".resume-card").filter({has:second.locator(`[data-resume-id="${original.attemptId}"]`)});
+  await expect(card).toContainText("Nhân số tự nhiên",{timeout:12000});
   await expect(card).toContainText("Câu 2/30",{timeout:12000});
   await card.getByRole("button",{name:/Tiếp tục/}).click();
   await expect(second.locator(".locked-progress-card")).toContainText("Câu 2/30");
