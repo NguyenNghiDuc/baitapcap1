@@ -55,7 +55,7 @@ test("login reads the form before the first await and suppresses repeated submis
  const p={querySelector(sel){if(sel==="#sbLoginForm")return form;if(sel==="#authStatus")return status;if(sel===".turnstile-slot")return null;return {}},querySelectorAll(){return []}};
  const modal={querySelector(sel){return sel==="#authPane"?p:{} }};
  const backdrop={classList:{add(){},remove(){}}};
- const window={SupabaseApp:{config:{},ready:async()=>{},enabled:()=>false}};
+ const window={SupabaseApp:{config:{},publicConfig:async()=>({supabase:{enabled:false}}),ready:async()=>{},enabled:()=>false}};
  const API={post:async(url,data)=>{assert.equal(url,"/api/login");sent=data;return {token:"legacy-token",user:{name:"Student"}}},setToken(){}};
  const context={window,API,document:{querySelector(sel){return sel==="#modal"?modal:backdrop}},FormData:class{constructor(f){assert.equal(f,form)}[Symbol.iterator](){return [["email","student@example.test"],["password","test-password"]][Symbol.iterator]()}},console};
  vm.runInNewContext(read("js/auth/auth-ui.js"),context);

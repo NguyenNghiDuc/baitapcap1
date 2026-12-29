@@ -55,7 +55,7 @@ window.API={
      const {signal:ignored,...requestOptions}=options;
      const r=await fetch(path,{...requestOptions,method,headers,signal:ctrl.signal});
      let json={};try{json=await r.json()}catch{}
-     if(!r.ok){const error=new Error(json.error||("Yêu cầu thất bại ("+r.status+")"));error.status=r.status;throw error}
+     if(!r.ok){const error=new Error(json.error||json.msg||json.message||("Yêu cầu thất bại ("+r.status+")"));error.status=r.status;throw error}
      if(ttl&&generation===this.generation&&this.token===token){
       if(this.cache.size>=60)this.cache.delete(this.cache.keys().next().value);
       this.cache.set(cacheKey,{data:json,exp:Date.now()+ttl});
