@@ -1,4 +1,4 @@
-// Browser-local device identifier, never an authentication credential.
+// Local device ID, not a credential.
 function getDeviceId(){
  if(window.__btDeviceId)return window.__btDeviceId;
  try{
@@ -13,7 +13,7 @@ function getDeviceId(){
 window.API={
  token:localStorage.getItem("bt_token")||"",
  inflight:new Map(),pending:new Map(),cache:new Map(),generation:0,requestSeq:0,
- // Short-lived memory cache ONLY. Never persist a student's response in storage or the service worker.
+ // Memory-only cache; never persist student responses.
  ttl(path){
   if(path==="/api/app/version")return 300000;
   if(!this.token)return 0;
@@ -55,7 +55,7 @@ window.API={
      const {signal:ignored,...requestOptions}=options;
      const r=await fetch(path,{...requestOptions,method,headers,signal:ctrl.signal});
      let json={};try{json=await r.json()}catch{}
-     if(!r.ok){const error=new Error(json.error||json.msg||json.message||("Yêu cầu thất bại ("+r.status+")"));error.status=r.status;throw error}
+     if(!r.ok){const error=new Error(json.msg||json.error_description||json.error||json.message||("Yêu cầu thất bại ("+r.status+")"));error.status=r.status;throw error}
      if(ttl&&generation===this.generation&&this.token===token){
       if(this.cache.size>=60)this.cache.delete(this.cache.keys().next().value);
       this.cache.set(cacheKey,{data:json,exp:Date.now()+ttl});
@@ -63,7 +63,7 @@ window.API={
      return json;
     }catch(e){
      lastErr=e;
-     // Navigation, logout and explicit cancellation must never be retried.
+     // Never retry explicit cancellation.
      if((ctrl.signal.aborted&&!timedOut)||external?.aborted)throw e;
      const retryable=attempt<retries&&(timedOut||(!e.status&&e.name!=="AbortError")||[502,503,504].includes(e.status));
      if(!retryable)throw e;
@@ -92,7 +92,7 @@ window.API={
   if(next)localStorage.setItem("bt_token",next);else localStorage.removeItem("bt_token");
  },
  get(p,o={}){return this.request(p,{...o,method:"GET"})},
- // Independent read calls run in parallel; partial failures stay visible to callers.
+ // Parallel reads preserve partial failures.
  getMany(paths,options={}){return Promise.allSettled(paths.map(path=>this.get(path,options)))},
  post(p,d,o={}){this.invalidate();return this.request(p,{...o,method:"POST",body:JSON.stringify(d)})},
  patch(p,d,o={}){this.invalidate();return this.request(p,{...o,method:"PATCH",body:JSON.stringify(d)})},

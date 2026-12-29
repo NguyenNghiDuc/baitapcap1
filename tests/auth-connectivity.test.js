@@ -13,7 +13,7 @@ test("password authentication forwards to the configured Supabase origin and pre
  const r=await invoke("/api/auth/proxy/token?grant_type=password&ignored=https://untrusted.example.test",{fetch:async(url,options)=>{request={url:String(url),options};return new Response(JSON.stringify({access_token:"verified-token",user:{id:"student-uuid"}}),{status:200})}});
  assert.equal(request.url,"https://project.example.test/auth/v1/token?grant_type=password");
  assert.equal(request.options.headers.apikey,"public-key");
- assert.equal(request.options.headers.Authorization,"Bearer test-token");
+ assert.equal(request.options.headers.Authorization,undefined,"a stale app token must not affect password authentication");
  assert.ok(!JSON.stringify(request).includes("must-not-leak"));
  assert.equal(request.options.redirect,"error");
  assert.equal(JSON.parse(request.options.body).email,"student@example.test");
@@ -64,4 +64,47 @@ test("login reads the form before the first await and suppresses repeated submis
  assert.equal(submit.disabled,true);
  await form.onsubmit({preventDefault(){},currentTarget:form});
  await first;assert.equal(sent.email,"student@example.test");assert.equal(sent.password,"test-password");assert.equal(submit.disabled,false);
+});
+
+test("only session-bound endpoints forward Authorization",async()=>{
+ for(const [url,method,expected] of [["/api/auth/proxy/user","GET","Bearer test-token"],["/api/auth/proxy/logout","POST","Bearer test-token"],["/api/auth/proxy/signup","POST",undefined],["/api/auth/proxy/token?grant_type=refresh_token","POST",undefined]]){
+  let headers;
+  const r=await invoke(url,{method,fetch:async(_url,options)=>{headers=options.headers;return new Response("{}",{status:200})}});
+  assert.equal(r.status,200);assert.equal(headers.Authorization,expected);
+ }
+});
+function loginFixture({failure,authError,tokenMissing=false}={}){
+ const calls=[],submit={disabled:false},status={textContent:""},email={value:""};
+ const form={querySelector:sel=>sel===".auth-primary"?submit:null};
+ const p={querySelector:sel=>({"#sbLoginForm":form,"#authStatus":status,'[name="email"]':email,".turnstile-slot":null})[sel]|| (sel===".turnstile-slot"?null:{}),querySelectorAll:()=>[]};
+ const modal={querySelector:sel=>sel==="#authPane"?p:{}};
+ let closed=false;const backdrop={classList:{add(){closed=true},remove(){closed=false}}};
+ const verified={id:"verified-uid",email:"student@example.test",user_metadata:{role:"admin"}};
+ const session={access_token:"valid-access",refresh_token:"valid-refresh",user:verified};
+ const window={SupabaseApp:{config:{},publicConfig:async()=>({supabase:{enabled:true}}),ready:async()=>{},enabled:()=>true,client:{auth:{setSession:async j=>{
+  calls.push(["session",j.access_token,j.refresh_token]);if(authError)return {error:authError};return {data:{session,user:verified}};
+ }}},sync:async()=>({id:"server-profile",role:"student"})}};
+ const API={post:async (url,body,opts)=>{calls.push(["post",url,body.email,body.password,opts.timeout]);if(failure)throw failure;return tokenMissing?{}:session},setToken:t=>calls.push(["token",t])};
+ const context={window,API,document:{querySelector:sel=>sel==="#modal"?modal:backdrop},location:{hash:"#home"},FormData:class{[Symbol.iterator](){return [["email"," Student@Example.Test "],["password","ExactPassword!"]][Symbol.iterator]()}},console};
+ vm.runInNewContext(read("js/auth/auth-ui.js"),context);
+ window.AuthUI.setBridge({setUser:u=>calls.push(["user",u.role])});window.AuthUI.login();
+ return {calls,status,submit,get closed(){return closed},run:()=>form.onsubmit({preventDefault(){},currentTarget:form})};
+}
+test("Supabase login uses the same proxy as signup, normalizes only the email and persists a real SDK session",async()=>{
+ const f=loginFixture();await f.run();await Promise.resolve();
+ assert.deepEqual(f.calls[0],["post","/api/auth/proxy/token?grant_type=password","student@example.test","ExactPassword!",17000]);
+ assert.deepEqual(f.calls[1],["session","valid-access","valid-refresh"]);
+ assert.deepEqual(f.calls[2],["token","valid-access"]);
+ assert.ok(f.calls.some(x=>x[0]==="user"&&x[1]==="student"));
+ assert.ok(!f.calls.some(x=>x[0]==="user"&&x[1]==="admin"));
+ assert.equal(f.closed,true);
+});
+test("invalid credentials are translated and never create a session or close the login form",async()=>{
+ const f=loginFixture({failure:Error("Invalid login credentials")});await f.run();
+ assert.match(f.status.textContent,/Sai email hoặc mật khẩu/);
+ assert.equal(f.calls.length,1);assert.equal(f.closed,false);assert.equal(f.submit.disabled,false);
+});
+test("a failed SDK session write never marks the profile authenticated",async()=>{
+ const f=loginFixture({authError:Error("Invalid session")});await f.run();
+ assert.equal(f.calls.length,2);assert.equal(f.closed,false);assert.match(f.status.textContent,/Invalid session/);
 });

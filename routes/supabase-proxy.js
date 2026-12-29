@@ -23,7 +23,7 @@ module.exports=async function handleAuthProxy(req,res,p,{send,parseBody,rate,ups
  }
  if(endpoint==="token"&&!["password","refresh_token","pkce"].includes(target.searchParams.get("grant_type")))return fail(400,"validation_failed","Phương thức đăng nhập không được hỗ trợ.");
  const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"};
- if(req.headers.authorization&&/^Bearer [^\s]{1,16384}$/i.test(req.headers.authorization))headers.Authorization=req.headers.authorization;
+ if(["user","logout"].includes(endpoint)&&req.headers.authorization&&/^Bearer [^\s]{1,16384}$/i.test(req.headers.authorization))headers.Authorization=req.headers.authorization;
  if(req.headers["x-supabase-api-version"]==="2024-01-01")headers["X-Supabase-Api-Version"]="2024-01-01";
  let body;
  if(req.method!=="GET"&&endpoint!=="logout"){

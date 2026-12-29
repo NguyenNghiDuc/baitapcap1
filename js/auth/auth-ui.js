@@ -5,10 +5,12 @@ window.AuthUI=(()=>{
  function authError(e,fallback){
   const m=String(e?.message||"");
   if(e?.name==="AbortError"||/timeout|abort/i.test(m))return "Kết nối quá lâu. Hãy thử lại.";
-  if(e?.name==="AuthRetryableFetchError"||e?.status>=500||/failed to fetch|networkerror|load failed|network request failed/i.test(m))return "Không kết nối được máy chủ xác thực. Hãy thử lại.";
+  if(e?.name==="AuthRetryableFetchError"||e?.status>=500||/failed to fetch|networkerror|load failed|network request failed/i.test(m))return "Không kết nối được máy chủ xác thực.";
+  if(/invalid login credentials|invalid_credentials|invalid_grant/i.test(m))return "Sai email hoặc mật khẩu. Thử Quên mật khẩu.";
+  if(/email[_ ]not[_ ]confirmed/i.test(m))return "Hãy xác minh email trước.";
   return m||fallback;
  }
- const emailField=attrs=>`<label>Email<div class="auth-input"><span>✉️</span><input name="email" type="email" ${attrs} required></div></label>`;
+ const emailField=attrs=>`<label>Email<div class="auth-input"><span>✉️</span><input name="email" type="email" autocapitalize="none" spellcheck="false" ${attrs} required></div></label>`;
  const passwordField=(attrs,extra="")=>`<label>Mật khẩu<div class="auth-input"><span>🔒</span><input name="password" type="password" ${attrs} required><button type="button" class="eye-btn" data-eye>👁</button></div>${extra}</label>`;
  const statusField='<div class="auth-status" id="authStatus"></div>';
  function close(){document.querySelector("#modalBackdrop")?.classList.add("hidden")}
@@ -22,7 +24,7 @@ window.AuthUI=(()=>{
   const cfg=await sb.publicConfig(),key=cfg.captcha?.siteKey,slot=root.querySelector(".turnstile-slot");if(!key||!slot||slot.dataset.rendered)return;
   slot.closest(".captcha-container").hidden=false;
   if(!window.turnstile){
-   await new Promise((resolve,reject)=>{const old=document.querySelector("script[data-turnstile-sdk]");if(old){old.addEventListener("load",resolve,{once:true});old.addEventListener("error",reject,{once:true});return}const s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";s.async=true;s.defer=true;s.dataset.turnstileSdk="1";s.onload=resolve;s.onerror=()=>reject(new Error("Không tải được CAPTCHA"));document.head.appendChild(s)})
+   await new Promise((resolve,reject)=>{const old=document.querySelector("script[data-turnstile-sdk]");if(old){old.addEventListener("load",resolve,{once:true});old.addEventListener("error",reject,{once:true});return}const s=document.createElement("script");s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";s.async=true;s.defer=true;s.dataset.turnstileSdk="1";s.onload=resolve;s.onerror=()=>reject(new Error("Lỗi tải CAPTCHA"));document.head.appendChild(s)})
   }
   if(slot.dataset.rendered)return;slot.dataset.rendered="1";
   window.turnstile.render(slot,{sitekey:key,theme:"auto",callback:token=>{const i=root.querySelector('[name="cf-turnstile-response"]');if(i)i.value=token},"expired-callback":()=>{const i=root.querySelector('[name="cf-turnstile-response"]');if(i)i.value=""}})
@@ -34,19 +36,19 @@ window.AuthUI=(()=>{
   const p=shell("Chào mừng quay lại","");p.innerHTML=tabs("login")+`<form id="sbLoginForm" class="auth-form">${emailField('autocomplete="email" placeholder="ten@email.com"')}${passwordField('autocomplete="current-password" placeholder="••••••••"')}${captchaBox()}<button class="auth-primary">Đăng nhập</button><button type="button" class="google-btn" id="googleLogin"><span>G</span> Tiếp tục với Google</button><button type="button" class="auth-link" id="forgotAuth">Quên mật khẩu?</button>${statusField}</form>`;bindTabs(p);bindEyes(p);renderCaptcha(p).catch(()=>{});
   if(typeof email==="string"&&email)p.querySelector('[name="email"]').value=email;
   if(notice)p.querySelector("#authStatus").textContent=notice;
-  p.querySelector("#sbLoginForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,st=p.querySelector("#authStatus"),submit=form.querySelector(".auth-primary");if(submit.disabled)return;submit.disabled=true;try{st.textContent="Đang đăng nhập...";const d=Object.fromEntries(new FormData(form));await sb.ready();await renderCaptcha(p);const captchaToken=await captcha(form);if(sb.enabled()){const {data,error}=await sb.client.auth.signInWithPassword({email:d.email,password:d.password,...(captchaToken?{options:{captchaToken}}:{})});if(error)throw error;
-   if(!data?.session?.access_token)throw new Error("Chưa nhận được phiên đăng nhập.");
-   // Only the server assigns the role.
+  p.querySelector("#sbLoginForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,st=p.querySelector("#authStatus"),submit=form.querySelector(".auth-primary");if(submit.disabled)return;submit.disabled=true;try{st.textContent="Đang đăng nhập...";const d=Object.fromEntries(new FormData(form));d.email=d.email.trim().toLowerCase();await sb.ready();await renderCaptcha(p);const captchaToken=await captcha(form);if(sb.enabled()){const j=await API.post("/api/auth/proxy/token?grant_type=password",{email:d.email,password:d.password,...(captchaToken?{gotrue_meta_security:{captcha_token:captchaToken}}:{})},{timeout:17000});
+   const {data,error}=await sb.client.auth.setSession(j);if(error)throw error;
+   if(!data?.session?.access_token)throw new Error("Chưa có phiên đăng nhập.");
    const verified=data.user||data.session.user;
    API.setToken(data.session.access_token);
    bridge.setUser?.({id:verified.id,email:verified.email||d.email,name:String(verified.user_metadata?.name||verified.email?.split("@")[0]||"Người dùng"),role:"pending",avatar:"👤",pendingProfile:true});
    close();
    if(location.hash!=="#home")location.hash="#home";
-   bridge.toast?.("Đã đăng nhập, đang xác thực quyền tài khoản...");
+   bridge.toast?.("Đang xác thực quyền...");
    sb.sync(data.session).then(u=>{
-    if(!u)throw new Error("Chưa nhận được hồ sơ tài khoản");
+    if(!u)throw new Error("Chưa có hồ sơ");
     bridge.setUser?.(u);
-   }).catch(err=>{console.warn("Profile synchronization failed:",err?.message||err);bridge.toast?.("Không đồng bộ được hồ sơ. Hãy tải lại trang.")});
+   }).catch(err=>{console.warn("Profile synchronization failed:",err?.message||err);bridge.toast?.("Chưa đồng bộ hồ sơ. Hãy tải lại.")});
 }else{const j=await API.post("/api/login",d);API.setToken(j.token);bridge.setUser?.(j.user);close();bridge.toast?.("Đăng nhập thành công")}}catch(x){st.textContent=authError(x,"Đăng nhập thất bại")}finally{submit.disabled=false}};
   p.querySelector("#googleLogin").onclick=async()=>{try{await sb.ready();if(!sb.enabled())throw new Error("Supabase Auth chưa cấu hình");const redirectTo=sb.config?.appUrl||location.origin+"/";const {error}=await sb.client.auth.signInWithOAuth({provider:"google",options:{redirectTo}});if(error)throw error}catch(x){p.querySelector("#authStatus").textContent=authError(x,"Đăng nhập Google thất bại")}};
   p.querySelector("#forgotAuth").onclick=forgot
@@ -57,19 +59,19 @@ window.AuthUI=(()=>{
   p.querySelector("#sbRegisterForm").onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget,st=p.querySelector("#authStatus"),submit=form.querySelector(".auth-primary");if(submit.disabled)return;submit.disabled=true;
    try{
-    st.textContent="Đang tạo tài khoản...";
-    const d=Object.fromEntries(new FormData(form));d.email=d.email.trim();if(strength(d.password)<3)throw Error("Mật khẩu cần mạnh hơn");
+    st.textContent="Đang đăng ký...";
+    const d=Object.fromEntries(new FormData(form));d.email=d.email.trim().toLowerCase();if(strength(d.password)<3)throw Error("Mật khẩu cần mạnh hơn");
     const cfg=await sb.publicConfig(),token=await captcha(form,cfg.captcha);
     let notice="Đăng ký thành công! Hãy đăng nhập.";
     if(cfg.supabase.enabled){
      const redirect=cfg.appUrl||location.origin+"/";
      const j=await API.post("/api/auth/proxy/signup?redirect_to="+encodeURIComponent(redirect),{email:d.email,password:d.password,data:{name:d.name,role:d.role,grade:Number(d.grade)},...(token?{gotrue_meta_security:{captcha_token:token}}:{})},{timeout:17000,retries:0});
-     if(!j.user?.id&&!j.id)throw Error("Chưa nhận được xác nhận đăng ký.");
-     if(!j.access_token)notice="Đã tiếp nhận đăng ký. Hãy kiểm tra email nếu cần xác minh rồi đăng nhập.";
+     if(!j.user?.id&&!j.id)throw Error("Chưa xác nhận.");
+     if(!j.access_token)notice="Kiểm tra email để xác minh rồi đăng nhập.";
     }else await API.post("/api/register",d);
     if(form.isConnected&&!document.querySelector("#modalBackdrop").classList.contains("hidden"))login(d.email,notice);
    }catch(x){
-    st.textContent=x?.name==="AbortError"||x?.status>=500?"Chưa xác nhận được kết quả. Kiểm tra email hoặc thử đăng nhập trước khi đăng ký lại.":authError(x,"Đăng ký thất bại");
+    st.textContent=x?.name==="AbortError"||x?.status>=500?"Chưa rõ kết quả. Kiểm tra email hoặc thử đăng nhập.":authError(x,"Đăng ký thất bại");
    }finally{submit.disabled=false}
   }
  }
